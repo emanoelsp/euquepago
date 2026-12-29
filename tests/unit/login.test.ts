@@ -1,0 +1,45 @@
+import { FirebaseError } from "firebase/app";
+import type { Auth } from "firebase/auth";
+import { expect, it, vi } from "vitest";
+import { requestPasswordReset, signInWith } from "@/lib/firebase/signIn";
+
+const { popup, ligar, senha, redefinir } = vi.hoisted(() => ({
+  popup: vi.fn(), ligar: vi.fn(), senha: vi.fn(), redefinir: vi.fn(),
+}));
+vi.mock("firebase/auth", () => {
+  class Provider {
+    addScope() {}
+    setCustomParameters() {}
+    static credentialFromError() {
+      return "credencial-facebook";
+    }
+  }
+  return { EmailAuthProvider: Provider, FacebookAuthProvider: Provider, GoogleAuthProvider: Provider, signInWithPopup: popup, signInWithEmailAndPassword: senha, sendPasswordResetEmail: redefinir, linkWithCredential: ligar };
+});
+
+const auth = {} as Auth;
+
+it("mesmo e-mail nos dois: explica, e o próximo login com Google liga o Facebook uma vez só", async () => {
+  popup.mockRejectedValueOnce(new FirebaseError("auth/account-exists-with-different-credential", ""));
+  expect(await signInWith(auth, { method: "facebook" })).toMatch(/Entre como das outras vezes/);
+  popup.mockResolvedValue({ user: "ana" });
+  ligar.mockResolvedValue({});
+  expect(await signInWith(auth, { method: "google" })).toBeNull();
+  await signInWith(auth, { method: "google" });
+  expect(ligar.mock.calls).toEqual([["ana", "credencial-facebook"]]);
+});
+
+it("fechar a janela não é erro; bloqueio de pop-up é explicado", async () => {
+  popup.mockRejectedValueOnce(new FirebaseError("auth/popup-closed-by-user", ""));
+  expect(await signInWith(auth, { method: "google" })).toBeNull();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  popup.mockRejectedValueOnce(new FirebaseError("auth/popup-blocked", ""));
+  expect(await signInWith(auth, { method: "google" })).toMatch(/pop-ups/);
+});
+
+it("senha errada não diz se o e-mail tem conta, nem o pedido de nova senha", async () => {
+  senha.mockRejectedValue(new FirebaseError("auth/invalid-credential", ""));
+  expect(await signInWith(auth, { method: "password", email: "a@b.com", password: "x" })).toMatch(/E-mail ou senha/);
+  redefinir.mockRejectedValue(new FirebaseError("auth/user-not-found", ""));
+  expect(await requestPasswordReset(auth, "a@b.com")).toBeNull();
+});

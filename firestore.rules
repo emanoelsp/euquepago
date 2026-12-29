@@ -1,0 +1,188 @@
+rules_version = '2';
+
+// ===============================================================
+// Modelo de dados (tipos completos em src/types/finance.ts)
+// ===============================================================
+// users/{uid}/transactions/{id}  lancamento: id, type, nature, title, amountCents (int > 0), dateISO,
+//                                competenceMonth, status, categoryId, createdAtISO; opcionais: notes,
+//                                recurrenceId, installmentIndex, totalInstallments, groupExpenseRef
+// users/{uid}/recurrences/{id}   regra do fixo: id, type, title, amountCents, categoryId, startDateISO,
+//                                repeatMonths (int ou null), dayOfMonth, active, createdAtISO;
+//                                opcional: generatedThrough
+// users/{uid}/categories/{id}    id, name, type, color; opcional: monthlyLimitCents
+// users/{uid}/usage/{AAAA-MM-DD} receipts: leituras de nota no dia (so sobe, ate 30)
+// groups/{id}                    id, name, ownerUid e memberUids (imutaveis), createdAtISO, status, members,
+//                                expenses; opcionais: description, payments, importedToPersonal
+//
+// Data e texto AAAA-MM-DD: a regra confere o formato, nao se o dia existe. O conteudo das listas do
+// grupo nao pode ser percorrido por uma regra: so o tipo e o tamanho sao conferidos.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Conta por e-mail e senha so conta como pessoa depois de confirmar o e-mail: sem isso, qualquer um
+    // cria contas a vontade para ganhar mais leituras de nota.
+    function hasConfirmedIdentity() {
+      return request.auth.token.firebase.sign_in_provider != 'password'
+        || request.auth.token.email_verified == true;
+    }
+
+    function isText(value, max) {
+      return value is string && value.size() > 0 && value.size() <= max;
+    }
+
+    function isOptionalText(data, field, max) {
+      return !(field in data) || (data[field] is string && data[field].size() <= max);
+    }
+
+    function isDateISO(value) {
+      return value is string && value.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isCents(value) {
+      return value is int && value > 0 && value <= 1000000000000;
+    }
+
+    function isOptionalInt(data, field) {
+      return !(field in data) || data[field] == null || (data[field] is int && data[field] >= 0 && data[field] <= 10000);
+    }
+
+    function isValidTransaction(id) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['id', 'type', 'nature', 'title', 'amountCents', 'dateISO', 'competenceMonth',
+          'status', 'categoryId', 'createdAtISO'])
+        && data.keys().hasOnly(['id', 'type', 'nature', 'title', 'amountCents', 'dateISO', 'competenceMonth',
+          'status', 'categoryId', 'createdAtISO', 'notes', 'recurrenceId', 'installmentIndex',
+          'totalInstallments', 'groupExpenseRef'])
+        && data.id == id
+        && data.type in ['income', 'expense']
+        && data.nature in ['fixed', 'variable']
+        && data.status in ['paid', 'pending']
+        && isText(data.title, 300)
+        && isCents(data.amountCents)
+        && isDateISO(data.dateISO)
+        && data.competenceMonth == data.dateISO[0:7]
+        && isText(data.categoryId, 200)
+        && isText(data.createdAtISO, 40)
+        && isOptionalText(data, 'notes', 2000)
+        && isOptionalText(data, 'recurrenceId', 200)
+        && isOptionalInt(data, 'installmentIndex')
+        && isOptionalInt(data, 'totalInstallments')
+        && (!('groupExpenseRef' in data) || (
+          data.groupExpenseRef.keys().hasOnly(['groupId', 'groupName'])
+          && isText(data.groupExpenseRef.groupId, 300)
+          && isText(data.groupExpenseRef.groupName, 200)));
+    }
+
+    function isValidRecurrence(id) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['id', 'type', 'title', 'amountCents', 'categoryId', 'startDateISO',
+          'repeatMonths', 'dayOfMonth', 'active', 'createdAtISO'])
+        && data.keys().hasOnly(['id', 'type', 'title', 'amountCents', 'categoryId', 'startDateISO',
+          'repeatMonths', 'dayOfMonth', 'active', 'createdAtISO', 'generatedThrough'])
+        && data.id == id
+        && data.type in ['income', 'expense']
+        && isText(data.title, 300)
+        && isCents(data.amountCents)
+        && isText(data.categoryId, 200)
+        && isDateISO(data.startDateISO)
+        && isOptionalInt(data, 'repeatMonths')
+        && data.dayOfMonth is int && data.dayOfMonth >= 1 && data.dayOfMonth <= 31
+        && data.active is bool
+        && isText(data.createdAtISO, 40)
+        && isOptionalInt(data, 'generatedThrough');
+    }
+
+    function isValidCategory(id) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['id', 'name', 'type', 'color'])
+        && data.keys().hasOnly(['id', 'name', 'type', 'color', 'monthlyLimitCents'])
+        && data.id == id
+        && isText(data.name, 200)
+        && data.type in ['income', 'expense', 'both']
+        && isText(data.color, 40)
+        && (!('monthlyLimitCents' in data) || isCents(data.monthlyLimitCents));
+    }
+
+    // Dados financeiros privados: so a propria pessoa, e so no formato que o app usa.
+    match /users/{uid} {
+      match /transactions/{txId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidTransaction(txId);
+      }
+
+      match /recurrences/{recId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidRecurrence(recId);
+      }
+
+      match /categories/{catId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidCategory(catId);
+      }
+
+      // Leituras de nota por dia. O contador so sobe, de um em um, ate o limite diario: a pessoa
+      // consegue gastar a propria cota, nunca recupera-la. Apagar, so dias encerrados (Brasilia, UTC-3).
+      match /usage/{day} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && hasConfirmedIdentity()
+          && isDateISO(day)
+          && request.resource.data.keys().hasOnly(['receipts'])
+          && request.resource.data.receipts == (resource == null ? 1 : resource.data.receipts + 1)
+          && request.resource.data.receipts <= 30;
+        allow delete: if isOwner(uid)
+          && timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10]))
+            < (request.time - duration.value(3, 'h')).date();
+      }
+    }
+
+    // Grupos de rateio. Quem participa edita gastos e pagamentos; dono e contas com acesso
+    // nao mudam pelo app. Convite, quando existir, passa pelo servidor.
+    match /groups/{groupId} {
+      function isParticipant() {
+        return isAuthenticated()
+          && (request.auth.uid == resource.data.ownerUid || request.auth.uid in resource.data.memberUids);
+      }
+
+      function isValidGroup() {
+        let data = request.resource.data;
+        return data.keys().hasAll(['id', 'name', 'ownerUid', 'memberUids', 'createdAtISO', 'status', 'members', 'expenses'])
+          && data.keys().hasOnly(['id', 'name', 'ownerUid', 'memberUids', 'createdAtISO', 'status', 'members',
+            'expenses', 'description', 'payments', 'importedToPersonal'])
+          && data.id == groupId
+          && isText(data.name, 200)
+          && isOptionalText(data, 'description', 1000)
+          && data.createdAtISO is string && data.createdAtISO.size() <= 40
+          && data.status in ['open', 'settled']
+          && data.members is list && data.members.size() <= 100
+          && data.expenses is list && data.expenses.size() <= 2000
+          && data.get('payments', []) is list && data.get('payments', []).size() <= 2000
+          && data.get('importedToPersonal', false) is bool;
+      }
+
+      allow read: if isParticipant();
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && isValidGroup();
+
+      allow update: if isParticipant()
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.memberUids == resource.data.memberUids
+        && request.resource.data.createdAtISO == resource.data.createdAtISO
+        && isValidGroup();
+
+      allow delete: if isOwner(resource.data.ownerUid);
+    }
+  }
+}

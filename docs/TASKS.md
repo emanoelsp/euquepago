@@ -1,0 +1,65 @@
+# Tasks
+
+## Em andamento
+
+## Backlog
+
+### 1. Corrigir antes de publicar
+
+- [ ] Conferir login, gravação e e-mail de confirmação com contas reais no `euquepago-8a9a8`
+- [ ] Ligar o Facebook: app na Meta, provedor no console e `NEXT_PUBLIC_FACEBOOK_LOGIN=1`
+- [ ] Meta for Developers: criar o app do Facebook Login. A Meta exige política de privacidade pública
+      (falta o texto, do dono) e endereço de exclusão de dados: usar `/exclusao-de-dados`
+- [ ] Teto de gasto na conta do Google AI: a cota é por pessoa, não há limite somando todas
+- [ ] Trocar a `GEMINI_API_KEY`: a atual foi recusada pelo Google (`API_KEY_INVALID`)
+- [ ] Conferir o leitor com notas reais e a chave do Gemini (até aqui a resposta foi simulada).
+- [ ] `npm audit`: 6 avisos (5 altos) em Next 15 e Firebase 11; a correção pede versão maior dos dois.
+
+### 2. Diferenças entre o produto e o código
+
+- [ ] Convite de participante com conta: a exclusão de conta terá de tirar a pessoa dos grupos dos outros; precisa de rota no servidor, e de tirar `isCurrentUser` e
+      `importedToPersonal` do documento do grupo, que hoje valem para quem criou
+- [ ] Para que serve o e-mail do participante (contato, resumo ou convite). Hoje é só contato.
+- [ ] Levar os dados do aparelho para a nuvem no primeiro login
+- [ ] Dividir gasto do grupo por porcentagem
+
+### 3. Base
+
+- [ ] Responder os `{campos}` do `CLAUDE.md` e do `docs/PRD.md` (dono)
+- [ ] Criar o projeto Firebase, o repositório e o projeto na Vercel (dono)
+- [ ] Nome do modelo do Gemini em variável de ambiente
+
+## Concluído
+
+- [x] Vai pro racha no jeito do Splitwise (saldo primeiro, gastos por mês com o efeito para você, novo gasto em janela) e
+      Eu que pago no jeito do Mint (mês contra o anterior, fluxo, limites com o ponto do mês, últimos lançamentos) (2026-12-29)
+- [x] Nota lida vai para as contas da pessoa ou para o racha de um grupo, sem contar a parte dela duas vezes (2026-12-29)
+- [x] Menu por seções (Eu que pago, Vai pro racha, Relatórios), cada uma com painel de gráficos; Perfil separado de
+      Ajustes; exemplo com seis meses de histórico (2026-12-29)
+- [x] Tela de login em página inteira, sem menu, com o cupom da página inicial (2026-12-29)
+- [x] Visual da página inicial levado ao app; entrada a receber na lista e fora do saldo; leitor mostra na foto de
+      onde tirou valor e data, com modelo novo do Gemini (2026-12-29)
+- [x] Página inicial em `/` (painel foi para `/inicio`, login em `/entrar`); exemplo em `src/lib/landingExample.ts` (2026-12-29)
+- [x] Firebase `euquepago-8a9a8`: banco em São Paulo (Standard), rules publicadas, Google e e-mail/senha ativos
+      (2026-12-29)
+- [x] Login com e-mail e senha (confirmação, nova senha, exclusão com senha); leitor exige e-mail confirmado;
+      rules conferem formato e tamanho de tudo que é gravado (2026-12-29)
+- [x] Grupo no WhatsApp para quem não tem o app: resumo e cobrança por pessoa, com nome e Pix; ícone próprio
+      (2026-12-29)
+- [x] Etapa 4, relatórios: comparação com o período anterior, média por mês, entradas por categoria, tabela do
+      gráfico e cores conferidas para daltonismo (2026-12-29)
+- [x] Nome "Eu que pago" em todo o app (2026-12-29)
+- [x] Excluir conta e dados, com novo login antes; página pública `/exclusao-de-dados`; dados de exemplo
+      fictícios (2026-12-28)
+- [x] Etapa 3, segurança: leitor exige login e tem limite de 30 notas por dia por pessoa; dono e contas
+      com acesso ao grupo não mudam pelo app, só o dono apaga, ninguém cria em nome de outro (2026-12-28)
+- [x] Entrar com Google ou Facebook, ligando os dois quando o e-mail é o mesmo. Conferido no emulador,
+      junto com sair, erro de carga e grupos no modo nuvem (2026-12-28)
+- [x] Etapa 1, dados: salvar sem observação, erro de carga sem mostrar dados de outro lugar, sair limpa o
+      aparelho, cópia restaura recorrências, dois salvamentos seguidos não se apagam (2026-12-28)
+- [x] Etapa 2, produto: fixo de todos os meses ou por X meses, editar e excluir "este e os próximos",
+      desfazer, leitor em um toque, Entradas e Saídas em toda a interface (2026-12-28)
+- [x] Do Mint: sobra por dia, contas a vencer, limites por categoria, avisos. Do Splitwise: "te devem /
+      você deve" e registro de pagamento entre pessoas (2026-12-28)
+- [x] Interface refeita, celular e computador, axe sem violações (2026-12-28)
+- [x] Base do `project-template`: docs, lint, typecheck, testes, CI e hook (2026-12-28)

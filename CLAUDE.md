@@ -1,0 +1,42 @@
+# Eu que pago (pasta `euquepago`)
+
+As regras gerais (fluxo, revisão, anti-slop, UI, segurança Firebase) vêm do
+`~/.claude/CLAUDE.md`. Este arquivo guarda **só o que é deste projeto** e vence o global.
+Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponha.
+
+## Contexto
+
+- Produto: `docs/PRD.md` · Stack real e segurança: `docs/ARCHITECTURE.md` · Tarefas: `docs/TASKS.md`
+- Antes de mexer em auth, pagamento, webhook, cron, upload, convite ou IA: `docs/APRENDIZADOS.md`
+- Feature grande começa por uma spec em `docs/specs/` (modelo: `_modelo.md`)
+
+## Deploy
+
+- Produção: {confirmar: Vercel, a partir da `main`}. Push em outra branch só gera preview.
+- Commit e push na `main`: perguntar antes.
+- Firebase: projeto `euquepago-8a9a8`, na conta Gmail do dono. A conta padrão do CLI neste Mac é outra e não tem
+  acesso: passe sempre `--account`.
+- Rules vão ao ar à parte: `firebase deploy --only firestore:rules,firestore:indexes --project euquepago-8a9a8 --account {Gmail do dono}`
+
+## Comandos
+
+`npm run lint` · `npm run typecheck` · `npm test` · `npm run test:rules` (emulador, Java 21) · `npm run build`
+
+## Regras de domínio
+
+- Na interface, sempre **Entradas** e **Saídas**; nunca "receita" e "despesa" (decisão do dono, 2026-12-28).
+- Nome e slogan saem de `src/lib/brand.ts`; tom de propaganda brasileira só na divulgação (login, WhatsApp,
+  título), nunca em erro, valor ou dívida. As chaves `fluxofin_*` do navegador ficam: trocar apaga dados locais.
+- Dinheiro é sempre inteiro em centavos (`amountCents`); divisão por `splitEquallyCents`, que não perde centavo.
+- Entrada pendente aparece nas listas como "A receber", mas só soma em entradas e saldo depois de marcada como
+  recebida; saída conta desde que é lançada (decisão do dono, 2026-12-29).
+- Data é texto `YYYY-MM-DD`; `competenceMonth` (`YYYY-MM`) sempre sai de `dateISO`.
+- Nota ou gasto de grupo: o grupo recebe o total e as saídas da pessoa só a parte dela, com `groupExpenseRef`; é por ele que
+  `unlaunchedShareCents` evita contar a mesma parte duas vezes.
+- Limite do leitor (30 por dia) fica em `firestore.rules`, na coleção `usage`. `delete` só vale para dia encerrado.
+- Campo novo em lançamento, fixo, categoria ou grupo entra também nas `firestore.rules`: campo desconhecido é recusado.
+- Coleção nova com dado da pessoa entra também em `deleteAccountDataFirestore`; mudou, atualize `/exclusao-de-dados`.
+- Fixo sem prazo fica lançado até dezembro do ano seguinte e avança ao abrir o app (`extendContinuous`);
+  com prazo, no máximo 60 parcelas. Mês excluído não volta: quem manda é `generatedThrough` da regra.
+- Leitura de nota nunca inventa valor ou data: ilegível vem vazio e bloqueia o salvar em um toque.
+- O app funciona sem Firebase e sem login (modo local): toda mudança de dados precisa valer nos dois modos.

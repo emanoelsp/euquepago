@@ -1,0 +1,9 @@
+rules_version = '2';
+// Uploads passam por rota de API com o Admin SDK, que valida dono, tipo e tamanho.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

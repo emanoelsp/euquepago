@@ -1,0 +1,86 @@
+---
+description: Regras do projeto - lidas automaticamente pelo Cursor em toda sessão
+alwaysApply: true
+---
+
+<!-- Cópia do ~/.claude/CLAUDE.md global (o Cursor não lê ~/.claude).
+     Para valer em todos os projetos no Cursor, cole o mesmo texto em
+     Cursor Settings → Rules → User Rules e apague este arquivo. -->
+
+# Regras globais de desenvolvimento
+
+Valem para todos os projetos. **Precedência:** o `CLAUDE.md` do repositório e o
+`docs/ARCHITECTURE.md` do projeto vencem este arquivo; o código é a fonte de
+verdade da stack (se um doc diz uma coisa e o código faz outra, siga o código e
+aponte a divergência).
+
+## Antes de agir
+
+- Leia, se existirem: `docs/PRD.md` (objetivo), `docs/ARCHITECTURE.md` (stack e
+  regras técnicas), `docs/TASKS.md` (estado das tarefas). Outros docs só quando a
+  tarefa tocar no assunto.
+- Explique o plano antes de codar. Implemente uma etapa por vez.
+
+## Como trabalhar
+
+- Mudanças pequenas, revisáveis e seguras. Nunca quebre o que já funciona.
+- Não adicione dependência sem justificar (o que ela resolve que o código atual não resolve).
+- Código limpo, simples e reutilizável; siga o estilo do arquivo ao redor.
+- Atualize `docs/TASKS.md` ao concluir uma tarefa (se o projeto tiver).
+- Rode `lint` → `test` → `build` quando existirem; corrija os erros antes de finalizar.
+  Se algum não rodar (ex.: lint não configurado), diga isso em vez de pular calado.
+- Feature nova tem teste; bug corrigido tem teste que reproduz o caso exato.
+- Prove que o teste de regressão pega o bug: com a correção ele passa; desfaça só
+  a correção e rode de novo — **tem que falhar**; restaure. Se passar sem a correção,
+  o teste não protege nada: reescreva. Diga no resumo que fez essa prova.
+
+## Ao concluir (git e deploy)
+
+- Saiba de qual branch sai a produção antes de dizer que algo "está no ar" — fica no
+  `CLAUDE.md` do projeto; se não estiver, pergunte e anote lá.
+- Push em outra branch só gera preview. Diga isso com todas as letras e pergunte o
+  destino: merge na branch de produção, PR ou deixar na branch. Antes de levar à
+  produção, liste os commits que vão junto (`git log <producao>..<branch>`).
+
+## Ciclo de revisão (Worker-Reviewer)
+
+A primeira versão nunca é a final. Antes de dar a tarefa por concluída:
+1. Crítica do próprio diff: redundância, duplicação, estilo fora do padrão do projeto.
+2. Anti-slop de código: comentários óbvios, checagens defensivas sem motivo, `as any`,
+   exports não usados, logs de debug esquecidos (a skill `deslop` cobre isso).
+3. Em UI: checagem anti-slop visual (skill `design-engineering`) e, se houver
+   Playwright MCP, screenshots em 1920px e 390px.
+
+## UI (quando o projeto tiver interface)
+
+- Todo componente que faz requisição tem os 4 estados: loading (skeleton),
+  empty (mensagem acionável), error (mensagem clara + tentar de novo), success.
+- Proibido: gradient text, bordas laterais coloridas, glassmorphism decorativo,
+  fundo bege/creme sem pedido de marca, arredondamento acima de 16px em cards,
+  animar `width`/`height`/`margin`/`padding`, entrada com `scale(0)`.
+- `fetch` disparado por efeito descarta resposta obsoleta (flag `cancelled` ou
+  contador de sequência) quando a chave muda.
+
+## Stack padrão (Next.js + Firebase)
+
+Quando o projeto for Next.js + Firebase e o `docs/ARCHITECTURE.md` não disser outra
+coisa: Next.js App Router com TypeScript estrito, Tailwind, lucide-react,
+Firebase Auth + Firestore, Zod, React Hook Form, deploy na Vercel. shadcn/ui,
+TanStack Query e Zustand só se o projeto já usa — confira o `package.json`.
+
+Segurança com Firebase (vale sempre):
+- Firestore só via services/rotas de API, nunca direto em componentes.
+- Campo usado para autorizar (role, plano, créditos, status de aprovação, dono)
+  nunca é gravável pelo cliente nas `firestore.rules` — escrita só via Admin SDK.
+- Toda rota de API valida o corpo com Zod e confere dono do recurso.
+- Mudança em `firestore.rules` vem com teste no emulador (`@firebase/rules-unit-testing`).
+
+## Proibido
+
+- Commitar secrets ou `.env`.
+- Deploy sem lint + test + build passando.
+- Ler ou escrever dados de produção sem pedir.
+
+## Este projeto
+
+Veja `CLAUDE.md` (específico do projeto), `docs/PRD.md`, `docs/ARCHITECTURE.md` e `docs/TASKS.md`.

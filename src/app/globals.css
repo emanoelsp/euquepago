@@ -1,0 +1,146 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@layer base {
+  body {
+    @apply bg-surface text-ink antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-white p-5;
+  }
+  .page-title {
+    @apply text-4xl sm:text-5xl;
+  }
+  .figures {
+    @apply card grid grid-cols-2 gap-x-4 gap-y-5 lg:grid-cols-4;
+  }
+  .card-title {
+    @apply text-2xl;
+  }
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors duration-100 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-brand text-white hover:bg-brand-strong;
+  }
+  .btn-quiet {
+    @apply btn border border-line bg-white text-ink hover:bg-surface;
+  }
+  .btn-icon {
+    @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-muted transition-colors duration-100 hover:bg-surface hover:text-ink;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-muted sm:text-sm;
+  }
+  .field:focus-visible {
+    @apply border-brand outline-offset-0;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium;
+  }
+  .skeleton {
+    @apply animate-pulse rounded-2xl bg-line/70;
+  }
+}
+
+/* Marca: título de anúncio de varejo e cupom de bobina amarela, na página inicial e no app. */
+.display,
+.page-title,
+.card-title {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-stretch: 72%;
+  font-weight: 850;
+  line-height: 0.92;
+  letter-spacing: -0.01em;
+  word-spacing: 0.08em;
+}
+.receipt {
+  mask: conic-gradient(from -45deg at bottom, transparent, black 1deg 89deg, transparent 90deg) 50% / 20px 100%;
+}
+.receipt-shadow {
+  filter: drop-shadow(0 18px 24px oklch(0.26 0.055 262 / 0.35));
+}
+.receipt-total {
+  animation: receipt-total-in 180ms var(--ease-out);
+}
+@keyframes receipt-total-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+/* Foco visível sobre o azul da marca. */
+.on-color:focus-visible {
+  outline-color: white;
+}
+
+/* Janela no computador, gaveta de baixo no celular. */
+.dialog {
+  width: min(32rem, 100vw - 2rem);
+  max-height: min(90dvh, 48rem);
+  animation: dialog-in 200ms var(--ease-out);
+}
+.dialog::backdrop {
+  background: oklch(0.26 0.055 262 / 0.5);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+}
+@media (max-width: 639px) {
+  .dialog {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: 1rem 1rem 0 0;
+    animation: sheet-in 250ms var(--ease-drawer);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.notice {
+  animation: notice-in 200ms var(--ease-out);
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  .dialog {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Eu que pago",
+  "short_name": "Eu que pago",
+  "description": "Eu que pago / Vai pro racha. Veja o que entra, o que sai e quanto sobra, e rache a conta sem briga.",
+  "start_url": "/inicio",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1f5acf",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
