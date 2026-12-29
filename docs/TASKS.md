@@ -17,6 +17,8 @@
 
 ### 2. Diferenças entre o produto e o código
 
+- [ ] **Antes de publicar:** a cota de 30 leituras é por `uid`; excluir a conta e criar outra com o mesmo e-mail zera a cota do
+      dia. Guardar por um código do e-mail confirmado, com regra nova, e pôr teto de gasto no Gemini
 - [ ] Convite de participante com conta: a exclusão de conta terá de tirar a pessoa dos grupos dos outros; precisa de rota no servidor, e de tirar `isCurrentUser` e
       `importedToPersonal` do documento do grupo, que hoje valem para quem criou
 - [ ] Para que serve o e-mail do participante (contato, resumo ou convite). Hoje é só contato.

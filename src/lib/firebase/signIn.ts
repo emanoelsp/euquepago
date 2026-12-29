@@ -26,7 +26,8 @@ export type SignInRequest =
 export const isFacebookEnabled = process.env.NEXT_PUBLIC_FACEBOOK_LOGIN === "1";
 
 // Conta do Facebook à espera de a pessoa provar, por outra forma de entrar, que é dona do mesmo e-mail.
-let pendingFacebook: OAuthCredential | null = null;
+let pendingFacebook: { credential: OAuthCredential; email: string; expiresAt: number } | null = null;
+const PENDING_MS = 10 * 60_000;
 
 const MESSAGES: Record<string, string> = {
   "auth/popup-blocked": "O navegador bloqueou a janela de login. Libere os pop-ups e tente de novo.",
@@ -82,8 +83,11 @@ export async function confirmIdentity(
 
 async function linkPendingFacebook(user: User) {
   if (!pendingFacebook) return;
-  const credential = pendingFacebook;
+  const { credential, email, expiresAt } = pendingFacebook;
   pendingFacebook = null;
+  // Outra pessoa pode entrar em seguida no mesmo aparelho: o Facebook de uma nunca abre a conta da outra.
+  const isSamePerson = user.emailVerified && user.email?.toLowerCase() === email.toLowerCase();
+  if (!isSamePerson || Date.now() > expiresAt) return;
   // Já entrou: se a ligação falhar, só o atalho pelo Facebook fica para depois.
   await linkWithCredential(user, credential).catch((err) => console.error("Erro ao ligar o Facebook:", err));
 }
@@ -92,12 +96,14 @@ async function linkPendingFacebook(user: User) {
 export async function signInWith(auth: Auth, request: SignInRequest): Promise<string | null> {
   try {
     if (request.method === "facebook") {
+      pendingFacebook = null;
       const facebook = new FacebookAuthProvider();
       facebook.addScope("email");
       await signInWithPopup(auth, facebook);
       return null;
     }
     if (request.method === "create") {
+      pendingFacebook = null;
       const { user } = await createUserWithEmailAndPassword(auth, request.email, request.password);
       // A conta já existe: nome e e-mail de confirmação podem ser refeitos depois.
       await Promise.all([updateProfile(user, { displayName: request.name }), sendEmailVerification(user)]).catch((err) =>
@@ -118,7 +124,10 @@ export async function signInWith(auth: Auth, request: SignInRequest): Promise<st
     return null;
   } catch (err) {
     if (codeOf(err) === "auth/account-exists-with-different-credential") {
-      pendingFacebook = FacebookAuthProvider.credentialFromError(err as FirebaseError);
+      const credential = FacebookAuthProvider.credentialFromError(err as FirebaseError);
+      const email = (err as FirebaseError).customData?.email;
+      pendingFacebook =
+        credential && typeof email === "string" ? { credential, email, expiresAt: Date.now() + PENDING_MS } : null;
       return "Você já tem conta com este e-mail. Entre como das outras vezes e o Facebook passa a funcionar também.";
     }
     return describeError(err);

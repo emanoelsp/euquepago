@@ -20,13 +20,27 @@ vi.mock("firebase/auth", () => {
 const auth = {} as Auth;
 
 it("mesmo e-mail nos dois: explica, e o próximo login com Google liga o Facebook uma vez só", async () => {
-  popup.mockRejectedValueOnce(new FirebaseError("auth/account-exists-with-different-credential", ""));
+  popup.mockRejectedValueOnce(new FirebaseError("auth/account-exists-with-different-credential", "", { email: "Ana@teste.com" }));
   expect(await signInWith(auth, { method: "facebook" })).toMatch(/Entre como das outras vezes/);
-  popup.mockResolvedValue({ user: "ana" });
+  const ana = { email: "ana@teste.com", emailVerified: true };
+  popup.mockResolvedValue({ user: ana });
   ligar.mockResolvedValue({});
   expect(await signInWith(auth, { method: "google" })).toBeNull();
   await signInWith(auth, { method: "google" });
-  expect(ligar.mock.calls).toEqual([["ana", "credencial-facebook"]]);
+  expect(ligar.mock.calls).toEqual([[ana, "credencial-facebook"]]);
+});
+
+it("Facebook à espera nunca é ligado à conta de outra pessoa, nem a e-mail sem confirmação", async () => {
+  for (const user of [{ email: "bia@teste.com", emailVerified: true }, { email: "ana@teste.com", emailVerified: false }]) {
+    ligar.mockClear();
+    popup.mockRejectedValueOnce(
+      new FirebaseError("auth/account-exists-with-different-credential", "", { email: "ana@teste.com" })
+    );
+    await signInWith(auth, { method: "facebook" });
+    popup.mockResolvedValueOnce({ user });
+    await signInWith(auth, { method: "google" });
+    expect(ligar).not.toHaveBeenCalled();
+  }
 });
 
 it("fechar a janela não é erro; bloqueio de pop-up é explicado", async () => {

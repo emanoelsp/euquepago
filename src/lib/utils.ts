@@ -81,18 +81,18 @@ export function generateId(prefix = "id"): string {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function downloadCSV(filename: string, headers: string[], rows: (string | number)[][]) {
-  const escapeCell = (value: string | number) => {
-    const str = String(value ?? "");
-    if (str.includes(";") || str.includes('"') || str.includes("\n")) {
-      return `"${str.replace(/"/g, '""')}"`;
-    }
-    return str;
-  };
+/** Texto que a planilha leria como fórmula ganha um apóstrofo: o nome da loja vem da nota, não da pessoa. */
+export function csvCell(value: string | number): string {
+  const text = String(value ?? "");
+  const isNumber = typeof value === "number" || /^[+-]?\d+([.,]\d+)?$/.test(text);
+  const safe = !isNumber && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
 
+export function downloadCSV(filename: string, headers: string[], rows: (string | number)[][]) {
   const csvContent =
     "\uFEFF" +
-    [headers.map(escapeCell).join(";"), ...rows.map((r) => r.map(escapeCell).join(";"))].join("\n");
+    [headers.map(csvCell).join(";"), ...rows.map((r) => r.map(csvCell).join(";"))].join("\n");
 
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
