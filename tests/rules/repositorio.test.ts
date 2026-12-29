@@ -14,6 +14,8 @@ import {
 } from "@/lib/storage/repository";
 import { buildInitialSeedData, DEFAULT_CATEGORIES } from "@/lib/storage/seed";
 import type { SplitGroup } from "@/types/finance";
+import { receiptQuotaKey } from "@/lib/finance/receiptQuotaKey";
+import { quotaDay } from "@/lib/finance/receipt";
 import { criarAmbiente, seed } from "./helpers";
 
 let env: RulesTestEnvironment;
@@ -92,9 +94,16 @@ it("excluir a conta apaga tudo da pessoa e nada das outras", async () => {
   });
   await upsertBatchTransactionsFirestore(banco("bia"), "bia", transactions, [rule]);
   await upsertGroupFirestore(banco("bia"), "bia", { ...grupo, id: "g2" });
-  await seed(env, { "users/ana/usage/2026-01-10": { receipts: 4 } });
+  const identidade = { email: "ana@teste.com", email_verified: true };
+  const leituras = `receiptUsage/${await receiptQuotaKey(identidade)}/days`;
+  await seed(env, {
+    [`users/ana/usage/${quotaDay()}`]: { receipts: 4 },
+    [`${leituras}/2026-01-10`]: { receipts: 4 },
+    [`${leituras}/${quotaDay()}`]: { receipts: 30 },
+  });
 
-  await deleteAccountDataFirestore(banco("ana"), "ana");
+  const ana = env.authenticatedContext("ana", identidade).firestore(FIRESTORE_SETTINGS) as unknown as Firestore;
+  await deleteAccountDataFirestore(ana, "ana", identidade);
 
   await env.withSecurityRulesDisabled(async (ctx) => {
     const caminhos = async (nome: string) =>
@@ -104,6 +113,8 @@ it("excluir a conta apaga tudo da pessoa e nada das outras", async () => {
     }
     expect(await caminhos("categories")).toEqual([]);
     expect(await caminhos("usage")).toEqual([]);
+    // O dia de hoje fica: é ele que impede zerar o limite criando outra conta.
+    expect(await caminhos("days")).toEqual([`${leituras}/${quotaDay()}`]);
     expect(await caminhos("groups")).toEqual(["groups/g2"]);
   });
 });

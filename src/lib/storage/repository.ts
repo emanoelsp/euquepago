@@ -12,6 +12,7 @@ import {
   type WriteBatch,
 } from "firebase/firestore";
 import { quotaDay } from "@/lib/finance/receipt";
+import { receiptQuotaKey, type IdentityClaims } from "@/lib/finance/receiptQuotaKey";
 import { buildInitialSeedData, STARTER_CATEGORIES } from "@/lib/storage/seed";
 import type { Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
 
@@ -163,19 +164,21 @@ export async function deleteGroupFirestore(db: Firestore, groupId: string) {
 }
 
 /** Apaga tudo da pessoa. Pode ser repetida se parar no meio. O contador de leituras de hoje fica: as rules o protegem. */
-export async function deleteAccountDataFirestore(db: Firestore, uid: string) {
+export async function deleteAccountDataFirestore(db: Firestore, uid: string, claims: IdentityClaims) {
+  const quotaKey = await receiptQuotaKey(claims);
   const personal = (name: string) => getDocsFromServer(collection(db, "users", uid, name));
-  const [transactions, recurrences, categories, usage, groups] = await Promise.all([
+  const [transactions, recurrences, categories, oldUsage, groups, quotaDays] = await Promise.all([
     personal("transactions"),
     personal("recurrences"),
     personal("categories"),
     personal("usage"),
     getDocsFromServer(query(collection(db, "groups"), where("ownerUid", "==", uid))),
+    quotaKey ? getDocsFromServer(collection(db, "receiptUsage", quotaKey, "days")) : null,
   ]);
   const today = quotaDay();
   const refs = [
-    ...[transactions, recurrences, categories, groups].flatMap((snap) => snap.docs),
-    ...usage.docs.filter((d) => d.id < today),
+    ...[transactions, recurrences, categories, oldUsage, groups].flatMap((snap) => snap.docs),
+    ...(quotaDays?.docs.filter((d) => d.id < today) ?? []),
   ].map((d) => d.ref);
   await commitInBatches(
     db,

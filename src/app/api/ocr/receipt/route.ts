@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Confirme seu e-mail para ler notas." }, { status: 403 });
     }
     if (quota === "denied") {
-      console.warn("Leitura recusada pela regra de usage: limite do dia, ou firestore.rules não publicada.");
+      console.warn("Leitura recusada pela regra de receiptUsage: limite do dia, ou firestore.rules não publicada.");
       return NextResponse.json(
         { error: "Você chegou ao limite de leituras de hoje. Amanhã libera de novo." },
         { status: 429 }

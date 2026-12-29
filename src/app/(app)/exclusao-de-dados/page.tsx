@@ -36,8 +36,9 @@ export default function ExclusaoDeDadosPage() {
       <section>
         <h2 className="card-title">O que pode restar</h2>
         <p className="mt-1">
-          Se você leu notas no dia da exclusão, fica apenas a quantidade de leituras daquele dia, sem nome, e-mail ou
-          valores. As fotos das notas não são guardadas por nós.
+          Se você leu notas no dia da exclusão, ficam a quantidade de leituras daquele dia e um código gerado a partir
+          do seu e-mail ou do seu Facebook, para o limite diário não recomeçar com uma conta nova. O código não mostra
+          seu e-mail, e não guardamos nome nem valores junto. As fotos das notas não são guardadas por nós.
         </p>
       </section>
       <section>

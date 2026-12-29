@@ -33,7 +33,9 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 - Data é texto `YYYY-MM-DD`; `competenceMonth` (`YYYY-MM`) sempre sai de `dateISO`.
 - Nota ou gasto de grupo: o grupo recebe o total e as saídas da pessoa só a parte dela, com `groupExpenseRef`; é por ele que
   `unlaunchedShareCents` evita contar a mesma parte duas vezes.
-- Limite do leitor (30 por dia) fica em `firestore.rules`, na coleção `usage`. `delete` só vale para dia encerrado.
+- Limite do leitor (30 por dia) fica em `firestore.rules`, na coleção `receiptUsage`, por código do e-mail confirmado (ou do
+  Facebook), nunca por `uid`. O código é calculado em `receiptKey()` e em `receiptQuotaKey.ts`: mude os dois juntos.
+  `delete` só vale para dia encerrado.
 - Campo novo em lançamento, fixo, categoria ou grupo entra também nas `firestore.rules`: campo desconhecido é recusado.
 - Coleção nova com dado da pessoa entra também em `deleteAccountDataFirestore`; mudou, atualize `/exclusao-de-dados`.
 - Fixo sem prazo fica lançado até dezembro do ano seguinte e avança ao abrir o app (`extendContinuous`);

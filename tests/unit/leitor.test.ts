@@ -16,7 +16,7 @@ vi.mock("@google/genai", () => ({
   Type: {},
 }));
 
-const TOKEN = `x.${Buffer.from(JSON.stringify({ sub: "ana" })).toString("base64url")}.x`;
+const TOKEN = `x.${Buffer.from(JSON.stringify({ sub: "ana", email: "ana@teste.com", email_verified: true })).toString("base64url")}.x`;
 const firestore = vi.fn();
 
 beforeEach(() => {
@@ -48,6 +48,12 @@ it.each([
 ])("%s não gasta a cota do Gemini", async (_caso, token, respostaFirestore, esperado) => {
   firestore.mockResolvedValue(new Response("{}", { status: respostaFirestore }));
   expect((await enviar(token)).status).toBe(esperado);
+  expect(gerar).not.toHaveBeenCalled();
+});
+
+it("identidade sem confirmação pede para confirmar o e-mail", async () => {
+  const token = `x.${Buffer.from(JSON.stringify({ sub: "ana", email: "ana@teste.com" })).toString("base64url")}.x`;
+  expect((await enviar(token)).status).toBe(403);
   expect(gerar).not.toHaveBeenCalled();
 });
 

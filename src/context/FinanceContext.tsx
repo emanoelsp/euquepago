@@ -252,7 +252,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     if (!confirmed) return error;
     try {
       // Os dados primeiro: sem a conta, as rules não deixam mais apagar.
-      await deleteAccountDataFirestore(db, user.uid);
+      const { claims } = await user.getIdTokenResult();
+      await deleteAccountDataFirestore(db, user.uid, claims);
       await deleteUser(user);
     } catch (err) {
       console.error("Erro ao excluir a conta:", err);

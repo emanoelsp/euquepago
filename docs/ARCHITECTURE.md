@@ -39,10 +39,10 @@ tests/unit · tests/rules
 | Coleção | Quem lê e grava |
 |---|---|
 | `users/{uid}/transactions`, `/recurrences`, `/categories` | só o próprio usuário, no formato que o app usa; `users/{uid}` em si é fechado |
-| `users/{uid}/usage/{dia}` | só o próprio usuário, o contador só sobe, um por vez até 30, e só dia encerrado pode ser apagado |
+| `receiptUsage/{código}/days/{dia}` | só quem tem o e-mail confirmado (ou o Facebook) que gera o código; o contador só sobe, um por vez até 30, e só dia encerrado pode ser apagado |
 | `groups/{id}` | lê e edita: dono ou quem está em `memberUids`; apaga: só o dono; `ownerUid` e `memberUids` não mudam |
 
-`/api/ocr/receipt` exige o token do Firebase. `src/lib/server/receiptQuota.ts` soma a leitura em `usage` com
+`/api/ocr/receipt` exige o token do Firebase. `src/lib/server/receiptQuota.ts` soma a leitura em `receiptUsage` com
 esse token: o Firestore confere a assinatura e a regra aplica o limite, sem conta de serviço no servidor.
 
 Enquanto for assim, `users/{uid}` não pode guardar nada que autorize (plano, papel, créditos): o
@@ -54,6 +54,7 @@ usuário consegue gravar ali. O Storage não é usado e está fechado em `storag
 |---|---|---|
 | 2026-12-28 | Gravação na nuvem não trava a tela; recusa avisa e recarrega do servidor | Sem internet, esperar o Firestore prendia o formulário |
 | 2026-12-28 | Cores e formas em `tailwind.config.ts` e `globals.css` (`.card`, `.btn`, `.field`) | Uma fonte só para a aparência |
+| 2026-12-29 | Cota do leitor por código (SHA-256) do e-mail confirmado, não por `uid` | Excluir a conta e criar outra zerava o dia |
 | 2026-12-29 | Leitor exige e-mail confirmado em conta de senha | Contas inventadas multiplicariam a cota do Gemini |
 | 2026-12-28 | Login com Google e Facebook, sem Instagram | A Meta encerrou a API de contas pessoais do Instagram e indica o Facebook Login |
 | 2026-12-28 | Base do `project-template` aplicada: testes, lint, CI e docs | O projeto não tinha nenhum |

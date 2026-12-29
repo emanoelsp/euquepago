@@ -17,8 +17,6 @@
 
 ### 2. Diferenças entre o produto e o código
 
-- [ ] **Antes de publicar:** a cota de 30 leituras é por `uid`; excluir a conta e criar outra com o mesmo e-mail zera a cota do
-      dia. Guardar por um código do e-mail confirmado, com regra nova, e pôr teto de gasto no Gemini
 - [ ] Convite de participante com conta: a exclusão de conta terá de tirar a pessoa dos grupos dos outros; precisa de rota no servidor, e de tirar `isCurrentUser` e
       `importedToPersonal` do documento do grupo, que hoje valem para quem criou
 - [ ] Para que serve o e-mail do participante (contato, resumo ou convite). Hoje é só contato.
@@ -27,12 +25,16 @@
 
 ### 3. Base
 
+- [ ] Apagar sozinho os contadores antigos de `receiptUsage` (hoje só saem quando a pessoa exclui a conta; o do dia da
+      exclusão fica)
 - [ ] Responder os `{campos}` do `CLAUDE.md` e do `docs/PRD.md` (dono)
 - [ ] Criar o projeto Firebase, o repositório e o projeto na Vercel (dono)
 - [ ] Nome do modelo do Gemini em variável de ambiente
 
 ## Concluído
 
+- [x] Limite de leituras por e-mail confirmado ou Facebook: excluir a conta e criar outra não zera o dia;
+      rules publicadas (2026-12-29)
 - [x] Vai pro racha no jeito do Splitwise (saldo primeiro, gastos por mês com o efeito para você, novo gasto em janela) e
       Eu que pago no jeito do Mint (mês contra o anterior, fluxo, limites com o ponto do mês, últimos lançamentos) (2026-12-29)
 - [x] Nota lida vai para as contas da pessoa ou para o racha de um grupo, sem contar a parte dela duas vezes (2026-12-29)

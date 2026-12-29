@@ -10,7 +10,9 @@ rules_version = '2';
 //                                repeatMonths (int ou null), dayOfMonth, active, createdAtISO;
 //                                opcional: generatedThrough
 // users/{uid}/categories/{id}    id, name, type, color; opcional: monthlyLimitCents
-// users/{uid}/usage/{AAAA-MM-DD} receipts: leituras de nota no dia (so sobe, ate 30)
+// users/{uid}/usage/{AAAA-MM-DD} contador antigo de leituras, sem uso: so leitura e exclusao
+// receiptUsage/{codigo}/days/{AAAA-MM-DD}  receipts: leituras de nota no dia (so sobe, ate 30); o codigo
+//                                e o SHA-256 da identidade confirmada, ver receiptKey()
 // groups/{id}                    id, name, ownerUid e memberUids (imutaveis), createdAtISO, status, members,
 //                                expenses; opcionais: description, payments, importedToPersonal
 //
@@ -29,11 +31,15 @@ service cloud.firestore {
       return isAuthenticated() && request.auth.uid == uid;
     }
 
-    // Conta por e-mail e senha so conta como pessoa depois de confirmar o e-mail: sem isso, qualquer um
-    // cria contas a vontade para ganhar mais leituras de nota.
-    function hasConfirmedIdentity() {
-      return request.auth.token.firebase.sign_in_provider != 'password'
-        || request.auth.token.email_verified == true;
+    // Codigo da pessoa para a cota de leituras: sai do e-mail confirmado ou, sem ele, da identidade do
+    // Facebook. Nao usa o uid porque excluir a conta e criar outra daria um uid novo e a cota zerada.
+    // Sem nenhum dos dois, a expressao da erro e o acesso e negado. Mesma conta de receiptQuotaKey.ts.
+    function receiptKey() {
+      let token = request.auth.token;
+      let identity = token.get('email_verified', false) == true && token.get('email', '') != ''
+        ? 'email:' + token.email.lower().replace('[+][^@]*@', '@')
+        : 'facebook:' + token.firebase.identities['facebook.com'][0];
+      return hashing.sha256(identity).toHexString().lower();
     }
 
     function isText(value, max) {
@@ -130,19 +136,28 @@ service cloud.firestore {
         allow create, update: if isOwner(uid) && isValidCategory(catId);
       }
 
-      // Leituras de nota por dia. O contador so sobe, de um em um, ate o limite diario: a pessoa
-      // consegue gastar a propria cota, nunca recupera-la. Apagar, so dias encerrados (Brasilia, UTC-3).
+      // Contador antigo, por uid. Nao vale mais para o limite: so pode ser lido e apagado.
       match /usage/{day} {
-        allow read: if isOwner(uid);
-        allow create, update: if isOwner(uid) && hasConfirmedIdentity()
-          && isDateISO(day)
-          && request.resource.data.keys().hasOnly(['receipts'])
-          && request.resource.data.receipts == (resource == null ? 1 : resource.data.receipts + 1)
-          && request.resource.data.receipts <= 30;
-        allow delete: if isOwner(uid)
-          && timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10]))
-            < (request.time - duration.value(3, 'h')).date();
+        allow read, delete: if isOwner(uid);
       }
+    }
+
+    // Leituras de nota por pessoa e dia. O contador so sobe, de um em um, ate o limite diario: a pessoa
+    // consegue gastar a propria cota, nunca recupera-la. Apagar, so dias encerrados (Brasilia, UTC-3).
+    match /receiptUsage/{key}/days/{day} {
+      function isOwnQuota() {
+        return isAuthenticated() && key == receiptKey();
+      }
+
+      allow read: if isOwnQuota();
+      allow create, update: if isOwnQuota()
+        && isDateISO(day)
+        && request.resource.data.keys().hasOnly(['receipts'])
+        && request.resource.data.receipts == (resource == null ? 1 : resource.data.receipts + 1)
+        && request.resource.data.receipts <= 30;
+      allow delete: if isOwnQuota()
+        && timestamp.date(int(day[0:4]), int(day[5:7]), int(day[8:10]))
+          < (request.time - duration.value(3, 'h')).date();
     }
 
     // Grupos de rateio. Quem participa edita gastos e pagamentos; dono e contas com acesso
