@@ -19,9 +19,9 @@ export function ConfirmEmail({ onFillByHand }: { onFillByHand: () => void }) {
   return (
     <section className="card py-10 text-center">
       <MailCheck className="mx-auto h-8 w-8 text-brand" aria-hidden="true" />
-      <h2 className="mt-4 card-title">Confirme seu e-mail para ler notas</h2>
+      <h2 className="mt-4 card-title">Confirme seu e-mail pra ler notas</h2>
       <p className="mx-auto mt-1 max-w-[40ch] text-pretty text-muted">
-        Mandamos um link para <strong className="break-words font-semibold text-ink">{user?.email}</strong>. Se não
+        Mandamos um link pra <strong className="break-words font-semibold text-ink">{user?.email}</strong>. Se não
         achar, veja no spam.
       </p>
       {message && (

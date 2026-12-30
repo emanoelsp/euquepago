@@ -43,10 +43,10 @@
       rápido; o formulário completo recebe o que já foi digitado (2026-12-29)
 - [x] Limite de leituras por e-mail confirmado ou Facebook: excluir a conta e criar outra não zera o dia;
       rules publicadas (2026-12-29)
-- [x] Vai pro racha no jeito do Splitwise (saldo primeiro, gastos por mês com o efeito para você, novo gasto em janela) e
+- [x] É pra Rachar no jeito do Splitwise (saldo primeiro, gastos por mês com o efeito para você, novo gasto em janela) e
       Eu que pago no jeito do Mint (mês contra o anterior, fluxo, limites com o ponto do mês, últimos lançamentos) (2026-12-29)
 - [x] Nota lida vai para as contas da pessoa ou para o racha de um grupo, sem contar a parte dela duas vezes (2026-12-29)
-- [x] Menu por seções (Eu que pago, Vai pro racha, Relatórios), cada uma com painel de gráficos; Perfil separado de
+- [x] Menu por seções (Eu que pago, É pra Rachar, Relatórios), cada uma com painel de gráficos; Perfil separado de
       Ajustes; exemplo com seis meses de histórico (2026-12-29)
 - [x] Tela de login em página inteira, sem menu, com o cupom da página inicial (2026-12-29)
 - [x] Visual da página inicial levado ao app; entrada a receber na lista e fora do saldo; leitor mostra na foto de

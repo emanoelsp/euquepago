@@ -63,7 +63,7 @@ export default function RelatoriosPage() {
       </ChartCard>
 
       <RankedBars
-        title="Para onde vai o dinheiro"
+        title="Pra onde vai o dinheiro"
         items={report.expenseByCategory.map((c) => ({ ...c, id: c.categoryId }))}
         empty="Nenhuma saída neste período."
       />

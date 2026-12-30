@@ -42,7 +42,7 @@ const NAV_ITEMS: NavItem[] = [
     icon: Wallet,
     children: [{ href: "/lancamentos", label: "Lançamentos" }],
   },
-  { href: "/vai-pro-racha", label: "Vai pro racha", icon: Users, children: [{ href: "/grupos", label: "Grupos" }] },
+  { href: "/e-pra-rachar", label: "É pra Rachar", icon: Users, children: [{ href: "/grupos", label: "Grupos" }] },
   {
     href: "/relatorios",
     label: "Relatórios",

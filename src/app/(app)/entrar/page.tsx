@@ -35,7 +35,7 @@ export default function EntrarPage() {
         >
           <ReceiptPaper className="-rotate-3 lg:max-w-[27rem] 2xl:scale-125">
             <p className="display mt-6 text-7xl">{formatBRL(SETTLEMENT.transfers[0].amountCents)}</p>
-            <p className="mt-1 font-medium">para cada um, no racha de {GROUP.members.length}</p>
+            <p className="mt-1 font-medium">pra cada um, no racha de {GROUP.members.length}</p>
           </ReceiptPaper>
         </div>
       </header>

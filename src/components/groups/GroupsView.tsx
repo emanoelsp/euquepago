@@ -224,7 +224,7 @@ function GroupDetail({ group }: { group: SplitGroup }) {
                 <p>
                   {isOwner
                     ? user
-                      ? "Acabaram os gastos? Feche o racha para cada um enviar o comprovante do que deve."
+                      ? "Acabaram os gastos? Feche o racha pra cada um enviar o comprovante do que deve."
                       : "Acabaram os gastos? Feche o racha e marque cada pagamento quando ele cair."
                     : `Quando ${names.get(group.ownerMemberId ?? "") ?? "quem criou"} fechar o racha, você envia aqui o comprovante do que deve.`}
                 </p>

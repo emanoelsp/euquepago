@@ -47,7 +47,7 @@ export function ExpenseDialog({ group, onClose, draft }: { group: SplitGroup; on
             ? "Marque quem divide a conta."
             : leftCents !== 0
               ? leftCents > 0
-                ? `Faltam ${formatBRL(leftCents)} para fechar a conta.`
+                ? `Faltam ${formatBRL(leftCents)} pra fechar a conta.`
                 : `As partes passaram ${formatBRL(-leftCents)} do total.`
               : null;
 

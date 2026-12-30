@@ -70,13 +70,13 @@ export function GroupSettlement({ group, settlement }: Props) {
   return (
     <>
       <section className="space-y-2">
-        <h3 className="font-semibold">Para acertar</h3>
+        <h3 className="font-semibold">Pra acertar</h3>
         <TransferList group={group} onCharge={sendCharge} />
       </section>
 
       <section className="space-y-3 border-t border-line pt-4">
         <div>
-          <h3 className="font-semibold">Mandar para a turma</h3>
+          <h3 className="font-semibold">Mandar pra turma</h3>
           <p className="mt-0.5 text-sm text-muted">A mensagem vai pronta. Ninguém precisa ter o app.</p>
         </div>
         {me && (
@@ -100,7 +100,7 @@ export function GroupSettlement({ group, settlement }: Props) {
               />
               {missingName && (
                 <p id="share-name-error" role="alert" className="mt-1 text-sm text-outflow">
-                  Escreva seu nome, para saberem a quem pagar.
+                  Escreva seu nome, pra saberem a quem pagar.
                 </p>
               )}
             </div>

@@ -10,7 +10,7 @@ const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-
 export const metadata: Metadata = {
   title: { default: `${APP_NAME}: seu dinheiro sem susto`, template: `%s | ${APP_NAME}` },
   description:
-    `${APP_SLOGAN}. Controle suas despesas pessoais e os gastos do grupo: o app faz o racha, lê a nota e mostra para onde foi o dinheiro.`,
+    `${APP_SLOGAN}. Controle suas despesas pessoais e os gastos do grupo: o app faz o racha, lê a nota e mostra pra onde foi o dinheiro.`,
   manifest: "/manifest.json",
   icons: { icon: "/icon.svg", apple: "/apple-icon.png" },
 };

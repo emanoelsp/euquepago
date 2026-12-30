@@ -60,12 +60,12 @@ export function paymentReceiptProblems(
     problems.push(
       reading.amountCents > 0
         ? `O comprovante é de ${formatBRL(reading.amountCents)}, e o valor é ${formatBRL(transfer.amountCents)}.`
-        : "Não deu para ler o valor."
+        : "Não deu pra ler o valor."
     );
   }
 
   const firstExpense = group.expenses.map((e) => e.dateISO).sort()[0] ?? group.createdAtISO.slice(0, 10);
-  if (!reading.dateISO) problems.push("Não deu para ler a data.");
+  if (!reading.dateISO) problems.push("Não deu pra ler a data.");
   else if (reading.dateISO > todayISO || reading.dateISO < firstExpense) problems.push("A data não é do período deste racha.");
 
   const receiver = group.members.find((m) => m.id === transfer.toMemberId);
@@ -77,7 +77,7 @@ export function paymentReceiptProblems(
     problems.push("O nome de quem recebeu não bate.");
   }
 
-  if (!reading.transactionId) problems.push("Não deu para ler o código da transação.");
+  if (!reading.transactionId) problems.push("Não deu pra ler o código da transação.");
   else if (
     group.payments?.some(
       (p) => p.transactionId === reading.transactionId &&
@@ -106,7 +106,7 @@ export function groupNews(previous: SplitGroup[], next: SplitGroup[], uid: strin
       (p) => p.byUid && p.byUid !== uid && paymentState(old.payments?.find((o) => o.id === p.id)) !== paymentState(p)
     );
     if (payment) {
-      const who = `${nameOf(payment.fromMemberId)} para ${nameOf(payment.toMemberId)}, ${formatBRL(payment.amountCents)}`;
+      const who = `${nameOf(payment.fromMemberId)} pra ${nameOf(payment.toMemberId)}, ${formatBRL(payment.amountCents)}`;
       const state = paymentState(payment);
       if (state === "paid") return `Pagamento confirmado: ${who}.`;
       return state === "checked" ? `Comprovante conferido, falta confirmar: ${who}.` : `Pagamento pendente: ${who}.`;

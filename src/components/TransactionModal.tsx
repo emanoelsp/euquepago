@@ -154,7 +154,7 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, draft,
             {isFixed && (
               <div className="mt-3 space-y-3">
                 <RepeatOption checked={repeat === "always"} onSelect={() => setRepeat("always")}>
-                  Todos os meses, sem prazo para acabar
+                  Todos os meses, sem prazo pra acabar
                 </RepeatOption>
                 <RepeatOption checked={repeat === "months"} onSelect={() => setRepeat("months")}>
                   Por uma quantidade de meses

@@ -26,7 +26,7 @@ export function SignInOptions() {
     setWaiting(false);
     setError(problem);
     if (!problem && request.method === "create") {
-      notify({ tone: "success", text: `Conta criada. Mandamos um link de confirmação para ${request.email}.` });
+      notify({ tone: "success", text: `Conta criada. Mandamos um link de confirmação pra ${request.email}.` });
     }
   };
 
@@ -39,12 +39,12 @@ export function SignInOptions() {
   const handleReset = async () => {
     setInfo(null);
     if (!email.trim()) {
-      setError("Escreva seu e-mail acima para receber o link de nova senha.");
+      setError("Escreva seu e-mail acima pra receber o link de nova senha.");
       return;
     }
     const problem = await resetPassword(email.trim());
     setError(problem);
-    if (!problem) setInfo("Se houver conta com este e-mail, o link para criar uma nova senha chega em instantes.");
+    if (!problem) setInfo("Se houver conta com este e-mail, o link pra criar uma nova senha chega em instantes.");
   };
 
   return (

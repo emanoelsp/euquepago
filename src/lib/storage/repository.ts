@@ -79,7 +79,7 @@ export async function loadFirestoreState(
   let categories = catSnap.docs.map((d) => d.data() as Category);
   if (categories.length === 0) {
     // Sem conexão e sem cópia no aparelho: vazio aqui não quer dizer conta nova.
-    if (catSnap.metadata.fromCache) throw new Error("Sem conexão para carregar os dados da conta.");
+    if (catSnap.metadata.fromCache) throw new Error("Sem conexão pra carregar os dados da conta.");
     categories = STARTER_CATEGORIES;
     const batch = writeBatch(db);
     for (const cat of categories) {

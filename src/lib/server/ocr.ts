@@ -18,7 +18,7 @@ export async function readImage(
 ): Promise<NextResponse> {
   try {
     const idToken = req.headers.get("authorization")?.match(/^Bearer (.+)$/)?.[1];
-    if (!idToken) return refuse("Entre na sua conta para ler notas.", 401);
+    if (!idToken) return refuse("Entre na sua conta pra ler notas.", 401);
 
     const apiKey = process.env.GEMINI_API_KEY;
     const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
@@ -34,8 +34,8 @@ export async function readImage(
     if (imageBase64.length > MAX_BASE64_LENGTH) return refuse("A foto é grande demais.", 413);
 
     const quota = await consumeReceiptQuota(idToken, projectId);
-    if (quota === "unauthenticated") return refuse("Sua sessão expirou. Entre de novo para ler notas.", 401);
-    if (quota === "unconfirmed") return refuse("Confirme seu e-mail para ler notas.", 403);
+    if (quota === "unauthenticated") return refuse("Sua sessão expirou. Entre de novo pra ler notas.", 401);
+    if (quota === "unconfirmed") return refuse("Confirme seu e-mail pra ler notas.", 403);
     if (quota === "denied") {
       console.warn("Leitura recusada pela regra de receiptUsage: limite do dia, ou firestore.rules não publicada.");
       return refuse("Você chegou ao limite de leituras de hoje. Amanhã libera de novo.", 429);

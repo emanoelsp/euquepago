@@ -26,6 +26,9 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 ## Regras de domínio
 
 - Na interface, sempre **Entradas** e **Saídas**; nunca "receita" e "despesa" (decisão do dono, 2026-12-28).
+- O módulo de grupos se chama **É pra Rachar** (menu, título, slogan); em botão e frase, "É pra rachar". Nos textos do app,
+  "pra", "pro", "pras", "pros"; "para" só em texto institucional ou jurídico: `/exclusao-de-dados`, exclusão de conta,
+  Termos, Privacidade e avisos de LGPD (decisão do dono, 2026-12-30).
 - Nome e slogan saem de `src/lib/brand.ts`; tom de propaganda brasileira só na divulgação (login, WhatsApp,
   título), nunca em erro, valor ou dívida. As chaves `fluxofin_*` do navegador ficam: trocar apaga dados locais.
 - Dinheiro é sempre inteiro em centavos (`amountCents`); divisão por `splitEquallyCents`, que não perde centavo.

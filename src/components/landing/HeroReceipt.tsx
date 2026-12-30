@@ -17,7 +17,7 @@ function describeShares(people: number): { each: string; detail: string } {
   const higher = shares.filter((s) => s.amountCents > lowest).length;
   return {
     each: formatBRL(lowest),
-    detail: higher === 0 ? "para cada um" : `para cada um, e ${higher} ${higher === 1 ? "paga" : "pagam"} 1 centavo a mais`,
+    detail: higher === 0 ? "pra cada um" : `pra cada um, e ${higher} ${higher === 1 ? "paga" : "pagam"} 1 centavo a mais`,
   };
 }
 

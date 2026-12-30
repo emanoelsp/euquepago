@@ -31,7 +31,7 @@ const PENDING_MS = 10 * 60_000;
 
 const MESSAGES: Record<string, string> = {
   "auth/popup-blocked": "O navegador bloqueou a janela de login. Libere os pop-ups e tente de novo.",
-  "auth/network-request-failed": "Sem conexão para entrar. Confira a internet e tente de novo.",
+  "auth/network-request-failed": "Sem conexão pra entrar. Confira a internet e tente de novo.",
   "auth/user-mismatch": "Esse login é de outra conta. Use o mesmo com que você entrou.",
   "auth/operation-not-allowed": "Esta forma de entrar ainda não foi ativada.",
   "auth/invalid-credential": "E-mail ou senha incorretos. Se você criou a conta com o Google, entre por ele.",

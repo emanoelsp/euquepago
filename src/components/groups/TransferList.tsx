@@ -39,7 +39,7 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
     });
     notify({
       tone: "success",
-      text: `Pagamento de ${names.get(transfer.fromMemberId)} para ${names.get(transfer.toMemberId)} registrado.`,
+      text: `Pagamento de ${names.get(transfer.fromMemberId)} pra ${names.get(transfer.toMemberId)} registrado.`,
     });
   };
 
@@ -60,7 +60,7 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
             <div className="flex items-center justify-between gap-2 font-bold">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate">{from}</span>
-                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted" aria-label="paga para" />
+                <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted" aria-label="paga pra" />
                 <span className="truncate">{to}</span>
               </span>
               <span className="shrink-0">{formatBRL(t.amountCents)}</span>

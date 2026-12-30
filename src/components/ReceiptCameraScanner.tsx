@@ -99,7 +99,7 @@ export function ReceiptCameraScanner({ initialGroupId }: { initialGroupId?: stri
       openResult(data as ReceiptOCRResult);
     } catch (err) {
       if (seq !== readSeq.current) return;
-      setError(err instanceof TypeError ? "Sem conexão para ler a nota." : (err as Error).message);
+      setError(err instanceof TypeError ? "Sem conexão pra ler a nota." : (err as Error).message);
       setStage("idle");
     }
   };
@@ -143,7 +143,7 @@ export function ReceiptCameraScanner({ initialGroupId }: { initialGroupId?: stri
         <section className="card py-10 text-center">
           <ScanLine className="mx-auto h-8 w-8 text-brand" aria-hidden="true" />
           <h2 className="mt-4 card-title">
-            {firebaseConfigured ? "Entre para ler notas" : "Leitor indisponível"}
+            {firebaseConfigured ? "Entre pra ler notas" : "Leitor indisponível"}
           </h2>
           <p className="mx-auto mt-1 max-w-[40ch] text-pretty text-muted">
             {firebaseConfigured

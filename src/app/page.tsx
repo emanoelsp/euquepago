@@ -123,10 +123,10 @@ function ReceiptReading() {
       <div>
         <h2 className={TITLE}>Fotografou, lançou.</h2>
         <p className={LEAD}>
-          Aponte a câmera para a nota. O app lê o valor e a data, e você só diz se foi entrada ou saída.
+          Aponte a câmera pra nota. O app lê o valor e a data, e você só diz se foi entrada ou saída.
         </p>
         <p className="mt-4 max-w-[46ch] text-pretty text-muted">
-          Foto tremida ou nota apagada? Ele deixa o campo em branco para você preencher, em vez de chutar um número.
+          Foto tremida ou nota apagada? Ele deixa o campo em branco pra você preencher, em vez de chutar um número.
         </p>
       </div>
 
@@ -271,13 +271,13 @@ function Groups() {
       <div>
         <h2 className={TITLE}>Rache a conta, não a amizade.</h2>
         <p className={LEAD}>
-          Anote quem pagou o quê. O app faz a divisão e mostra quem deve para quem, com o menor número de Pix possível.
+          Anote quem pagou o quê. O app faz a divisão e mostra quem deve pra quem, com o menor número de Pix possível.
         </p>
         <ul className="mt-10 divide-y divide-line border-y border-line text-lg">
           {SETTLEMENT.transfers.map((transfer) => (
             <li key={transfer.fromMemberId} className="flex items-baseline justify-between gap-4 py-4">
               <span>
-                <strong>{nameOf.get(transfer.fromMemberId)}</strong> paga para você
+                <strong>{nameOf.get(transfer.fromMemberId)}</strong> paga pra você
               </span>
               <span className="display text-3xl text-inflow">{formatBRL(transfer.amountCents)}</span>
             </li>
@@ -340,7 +340,7 @@ function Reports() {
             </ol>
           </figure>
           <figure>
-            <figcaption className="mb-6 font-semibold">Para onde foi em dezembro</figcaption>
+            <figcaption className="mb-6 font-semibold">Pra onde foi em dezembro</figcaption>
             <ol className="space-y-4">
               {BY_CATEGORY.map(({ label, cents }) => (
                 <li key={label}>
@@ -374,7 +374,7 @@ function Closing() {
           <SloganLines />
         </h2>
         <p className={LEAD}>
-          Entre com o Google ou com seu e-mail e leve seus lançamentos para todos os seus aparelhos. Sem conta, eles
+          Entre com o Google ou com seu e-mail e leve seus lançamentos pra todos os seus aparelhos. Sem conta, eles
           ficam só neste aqui.
         </p>
         <Actions className="mt-8" />

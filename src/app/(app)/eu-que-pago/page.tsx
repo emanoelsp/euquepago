@@ -103,7 +103,7 @@ export default function EuQuePagoPage() {
         <BudgetsCard budgets={computeBudgets(month, categories)} elapsed={monthElapsed(monthKey, todayISO)} />
         <BillsCard bills={listBills(transactions, monthKey, todayISO)} todayISO={todayISO} />
         <RankedBars
-          title="Para onde foi"
+          title="Pra onde foi"
           items={computeByCategory(month, categories, "expense").map((c) => ({
             ...c,
             id: c.categoryId,

@@ -23,7 +23,7 @@ export default function PerfilPage() {
           <h2 className="card-title">Você está usando sem conta</h2>
           <p className="mt-2 max-w-[60ch] text-pretty text-muted">
             {firebaseConfigured
-              ? "Seus dados estão só neste aparelho. Entre para guardar na nuvem e usar em outros aparelhos."
+              ? "Seus dados estão só neste aparelho. Entre pra guardar na nuvem e usar em outros aparelhos."
               : "Seus dados estão só neste aparelho. O login ainda não foi configurado neste ambiente."}
           </p>
           {firebaseConfigured && <SignInButton className="mt-5" />}
@@ -53,7 +53,7 @@ export default function PerfilPage() {
         </dl>
         {!identityConfirmed && (
           <p className="mt-3 rounded-xl bg-pending-tint px-4 py-3 text-sm font-medium text-pending">
-            Falta confirmar seu e-mail. Abra Ler nota para receber o link de novo.
+            Falta confirmar seu e-mail. Abra Ler nota pra receber o link de novo.
           </p>
         )}
         <button onClick={logout} className="btn-quiet mt-4">

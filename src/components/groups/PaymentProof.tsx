@@ -55,13 +55,13 @@ export function PaymentProof({ group, item }: { group: SplitGroup; item: Transfe
       notify({
         tone: "success",
         text: isPaid
-          ? `Comprovante conferido: ${formatBRL(transfer.amountCents)} para ${receiver?.name}, pago.`
+          ? `Comprovante conferido: ${formatBRL(transfer.amountCents)} pra ${receiver?.name}, pago.`
           : isChecked
             ? `Comprovante conferido. Falta ${receiver?.name} confirmar que recebeu.`
             : `Comprovante enviado. Fica pendente até ${receiver?.name} confirmar.`,
       });
     } catch (err) {
-      setError(err instanceof TypeError ? "Sem conexão para enviar o comprovante." : (err as Error).message);
+      setError(err instanceof TypeError ? "Sem conexão pra enviar o comprovante." : (err as Error).message);
     } finally {
       setReading(false);
     }

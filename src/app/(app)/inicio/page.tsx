@@ -68,7 +68,7 @@ export default function InicioPage() {
 
       {isSample && (
         <div className="flex flex-col gap-x-4 rounded-2xl bg-brand-tint px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <p>Estes são dados de exemplo, para você conhecer o app.</p>
+          <p>Estes são dados de exemplo, pra você conhecer o app.</p>
           <button
             onClick={() => {
               if (window.confirm("Apagar tudo que está neste aparelho e começar do zero?")) startEmpty();

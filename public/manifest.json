@@ -1,7 +1,7 @@
 {
   "name": "Eu que pago",
   "short_name": "Eu que pago",
-  "description": "Eu que pago / Vai pro racha. Veja o que entra, o que sai e quanto sobra, e rache a conta sem briga.",
+  "description": "Eu que pago / É pra Rachar. Veja o que entra, o que sai e quanto sobra, e rache a conta sem briga.",
   "start_url": "/inicio",
   "display": "standalone",
   "background_color": "#f8fafc",

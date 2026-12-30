@@ -85,7 +85,7 @@ export function GroupPeople({ group }: { group: SplitGroup }) {
         {isOwner ? (
           <button
             onClick={() => {
-              if (window.confirm(`Excluir o grupo ${group.name} inteiro, com todos os gastos, para todo mundo?`)) removeGroup(group.id);
+              if (window.confirm(`Excluir o grupo ${group.name} inteiro, com todos os gastos, pra todo mundo?`)) removeGroup(group.id);
             }}
             className="mt-2 min-h-11 text-sm font-semibold text-outflow underline-offset-4 hover:underline"
           >
@@ -131,12 +131,12 @@ export function GroupPeople({ group }: { group: SplitGroup }) {
                 className="field"
               />
               <p id="member-email-hint" role={emailError ? "alert" : undefined} className={`mt-1.5 text-sm ${emailError ? "text-outflow" : "text-muted"}`}>
-                {emailError ?? "Quando a pessoa entrar no app com este e-mail, o grupo já aparece para ela."}
+                {emailError ?? "Quando a pessoa entrar no app com este e-mail, o grupo já aparece pra ela."}
               </p>
             </div>
           ) : (
             <p className="rounded-xl bg-brand-tint px-4 py-3 text-sm">
-              Para a pessoa ver o grupo no app dela, entre na sua conta e crie o grupo por lá.
+              Pra pessoa ver o grupo no app dela, entre na sua conta e crie o grupo por lá.
             </p>
           )}
           <div>

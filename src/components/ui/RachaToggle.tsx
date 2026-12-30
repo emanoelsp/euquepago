@@ -7,13 +7,13 @@ interface Props {
   className?: string;
 }
 
-/** A pergunta do app, sobre o cupom amarelo: "Eu que pago" ou "Vai pro racha". */
+/** A pergunta do app, sobre o cupom amarelo: "Eu que pago" ou "É pra rachar". */
 export function RachaToggle({ label, isSplit, onChange, className }: Props) {
   return (
     <div role="group" aria-label={label} className={cn("grid grid-cols-2 gap-1 rounded-xl bg-ink p-1", className)}>
       {[
         { label: "Eu que pago", split: false },
-        { label: "Vai pro racha", split: true },
+        { label: "É pra rachar", split: true },
       ].map((option) => (
         <button
           key={option.label}

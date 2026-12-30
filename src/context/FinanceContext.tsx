@@ -161,7 +161,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           (err, isShared) => {
             if (isShared) {
               console.error("Erro ao buscar grupos compartilhados:", err);
-              notify({ tone: "error", text: "Não deu para carregar os grupos que outras pessoas dividiram com você." });
+              notify({ tone: "error", text: "Não deu pra carregar os grupos que outras pessoas dividiram com você." });
               return;
             }
             reject(err);
@@ -287,7 +287,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     if (
       !(await allWritesSent()) &&
-      !window.confirm("Há lançamentos que ainda não foram para a nuvem. Se sair agora, eles serão perdidos. Sair mesmo assim?")
+      !window.confirm("Há lançamentos que ainda não foram pra nuvem. Se sair agora, eles serão perdidos. Sair mesmo assim?")
     ) {
       return;
     }

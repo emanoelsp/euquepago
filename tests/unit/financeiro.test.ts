@@ -120,12 +120,12 @@ describe("grupos", () => {
     };
     const acerto = computeGroupSettlement(grupo.members, grupo.expenses);
     const resumo = buildGroupSummary(grupo, acerto);
-    expect(resumo).toContain("para *Emília* | Pix: emilia@pix");
+    expect(resumo).toContain("pra *Emília* | Pix: emilia@pix");
     expect(resumo).toContain("(pago por Emília)");
     expect(resumo).not.toContain("Você");
     const cobranca = buildChargeMessage(grupo, acerto.transfers[0]);
     expect(cobranca).toMatch(/^Oi, Bia!/);
-    expect(cobranca.replace(/\s/g, " ")).toContain("Você paga *R$ 30,00* para *Emília*. Pix: emilia@pix");
+    expect(cobranca.replace(/\s/g, " ")).toContain("Você paga *R$ 30,00* pra *Emília*. Pix: emilia@pix");
   });
 
   it("minha posição separa o que devo do que recebo", () => {

@@ -209,13 +209,13 @@ export function buildGroupSummary(group: SplitGroup, summary: GroupSettlementSum
     lines.push("");
   }
 
-  lines.push("*Quem deve para quem:*");
+  lines.push("*Quem deve pra quem:*");
   if (summary.transfers.length === 0) lines.push("Tudo acertado. Pode marcar a próxima!");
   for (const t of summary.transfers) {
     const to = members.get(t.toMemberId);
     const pix = to?.pixKey ? ` | Pix: ${to.pixKey}` : "";
     lines.push(
-      `➡️ *${nameForOthers(members.get(t.fromMemberId))}* paga *${formatBRL(t.amountCents)}* para *${nameForOthers(to)}*${pix}`
+      `➡️ *${nameForOthers(members.get(t.fromMemberId))}* paga *${formatBRL(t.amountCents)}* pra *${nameForOthers(to)}*${pix}`
     );
   }
 
@@ -228,7 +228,7 @@ export function buildChargeMessage(group: SplitGroup, transfer: SettlementTransf
   const to = group.members.find((m) => m.id === transfer.toMemberId);
   return [
     `Oi, ${nameForOthers(from)}! Fechei a conta de *${group.name}*.`,
-    `Você paga *${formatBRL(transfer.amountCents)}* para *${nameForOthers(to)}*.`,
+    `Você paga *${formatBRL(transfer.amountCents)}* pra *${nameForOthers(to)}*.`,
     ...(to?.pixKey ? [`Pix: ${to.pixKey}`] : []),
     "",
     signature,

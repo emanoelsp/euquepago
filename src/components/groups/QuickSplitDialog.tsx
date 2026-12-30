@@ -83,7 +83,7 @@ export function QuickSplitDialog({ initialGroupId, onClose, onNewGroup, onMore }
         ) : (
           <p aria-live="polite" className="text-pretty rounded-xl bg-surface px-4 py-3 text-sm">
             <strong className="block text-base">
-              {formatBRL(expense.shares[0].amountCents)} para cada, em {group.members.length} pessoas
+              {formatBRL(expense.shares[0].amountCents)} pra cada, em {group.members.length} pessoas
             </strong>
             Você pagou tudo hoje. Sua parte entra nas suas saídas.
           </p>

@@ -33,7 +33,7 @@ export function NewGroupDialog({ onClose, onCreated }: { onClose: () => void; on
           <label htmlFor="group-name" className="label">
             Nome do grupo
           </label>
-          <input id="group-name" required maxLength={120} placeholder="Viagem para a serra" value={name} onChange={(e) => setName(e.target.value)} className="field" />
+          <input id="group-name" required maxLength={120} placeholder="Viagem pra serra" value={name} onChange={(e) => setName(e.target.value)} className="field" />
         </div>
         <div>
           <label htmlFor="group-people" className="label">

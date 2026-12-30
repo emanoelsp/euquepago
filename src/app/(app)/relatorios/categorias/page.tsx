@@ -62,7 +62,7 @@ export default function CategoriasPage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <RankedBars
-          title="Para onde vai o dinheiro"
+          title="Pra onde vai o dinheiro"
           items={report.expenseByCategory.map((c) => ({ ...c, id: c.categoryId }))}
           empty="Nenhuma saída neste período."
         />

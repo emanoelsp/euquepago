@@ -12,7 +12,7 @@ import { computePeopleBalances, type PersonBalance } from "@/lib/finance/dashboa
 import { computeGroupSettlement, computeMyPosition } from "@/lib/finance/splitwise";
 import { formatBRL } from "@/lib/utils";
 
-export default function VaiProRachaPage() {
+export default function EPraRacharPage() {
   const { groups } = useFinance();
   const [groupId, setGroupId] = useState("");
 
@@ -26,12 +26,12 @@ export default function VaiProRachaPage() {
   if (groups.length === 0) {
     return (
       <div className="space-y-6">
-        <h1 className="page-title">Vai pro racha</h1>
+        <h1 className="page-title">É pra Rachar</h1>
         <div className="card py-14 text-center">
           <Users className="mx-auto h-8 w-8 text-brand" aria-hidden="true" />
           <p className="mt-3 font-semibold">Nenhum grupo ainda</p>
           <p className="mx-auto mt-1 max-w-[40ch] text-pretty text-muted">
-            Crie um grupo para a viagem, a casa ou o churrasco, e os gráficos aparecem aqui.
+            Crie um grupo pra viagem, pra casa ou pro churrasco, e os gráficos aparecem aqui.
           </p>
           <Link href="/grupos" className="btn-primary mt-5">
             Criar grupo
@@ -56,7 +56,7 @@ export default function VaiProRachaPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="page-title">Vai pro racha</h1>
+        <h1 className="page-title">É pra Rachar</h1>
         <Link href={`/scanner?grupo=${selected.group.id}`} className="btn-quiet">
           <ScanLine className="h-4 w-4" /> Ler nota
         </Link>

@@ -22,11 +22,11 @@ export function MonthBalance({ metrics, monthKey, todayISO }: Props) {
     explanation = `Falta receber ${formatBRL(pendingIncomeCents)}. Quando entrar, ${
       expectedCents < 0 ? "ainda faltam" : "sobram"
     } ${formatBRL(Math.abs(expectedCents))}.`;
-  } else if (isShort) explanation = "As saídas passaram das entradas. Veja em Eu que pago o que dá para adiar ou cortar.";
+  } else if (isShort) explanation = "As saídas passaram das entradas. Veja em Eu que pago o que dá pra adiar ou cortar.";
   else if (allowance) {
     explanation =
       allowance.daysLeft === 1
-        ? `Dá para gastar até ${formatBRL(allowance.perDayCents)} hoje, último dia do mês.`
+        ? `Dá pra gastar até ${formatBRL(allowance.perDayCents)} hoje, último dia do mês.`
         : `Dá ${formatBRL(allowance.perDayCents)} por dia nos ${allowance.daysLeft} dias que restam, já contando as contas pendentes.`;
   }
 
