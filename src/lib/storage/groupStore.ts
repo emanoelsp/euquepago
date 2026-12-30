@@ -117,7 +117,8 @@ export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
         id: m.id,
         name: isMe ? "Você" : (shareName ?? m.name),
         shareName,
-        pixKey: profile?.pixKey ?? m.pixKey,
+        // O Pix da própria pessoa só vale se foi ela que informou: o dono do grupo poderia pôr a chave dele no lugar.
+        pixKey: profile?.pixKey ?? (isMe ? undefined : m.pixKey),
         email: emails.get(m.id),
         hasAccess: emails.has(m.id) || m.id === ownerMemberId,
         ...(isMe && { isCurrentUser: true }),

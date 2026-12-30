@@ -194,6 +194,20 @@ export function computeMyPosition(groups: SplitGroup[]): { oweCents: number; rec
 }
 
 /** Na tela a própria pessoa é "Você"; numa mensagem, quem lê entenderia que é ele mesmo. */
+/**
+ * Nome e Pix para a janela de cobrança. O que vem de outro grupo é só sugestão: `isConfirmed` diz se a pessoa já
+ * escolheu para este grupo. Pix vazio também é escolha; `undefined` é não ter respondido.
+ */
+export function shareProfile(group: SplitGroup, groups: SplitGroup[], displayName = "") {
+  const me = group.members.find((m) => m.isCurrentUser);
+  const others = groups.flatMap((g) => g.members.filter((m) => m.isCurrentUser));
+  return {
+    shareName: me?.shareName || displayName || others.find((m) => m.shareName)?.shareName || "",
+    pixKey: me?.pixKey ?? others.find((m) => m.pixKey)?.pixKey ?? "",
+    isConfirmed: !me || (Boolean(me.shareName) && me.pixKey !== undefined),
+  };
+}
+
 const nameForOthers = (member?: GroupMember) => member?.shareName ?? member?.name ?? "Participante";
 
 const signature = `_Conta feita no app ${APP_NAME}_`;

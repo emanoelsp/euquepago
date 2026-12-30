@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useFinance } from "@/context/FinanceContext";
+import { shareProfile } from "@/lib/finance/splitwise";
 import type { SplitGroup } from "@/types/finance";
 
 type BuildMessage = (group: SplitGroup) => string;
@@ -10,46 +11,30 @@ type BuildMessage = (group: SplitGroup) => string;
 /** Sem número: o WhatsApp abre a lista de contatos com o texto pronto, então ninguém precisa ter o app. */
 const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 
-/** Manda a mensagem na hora. Só pergunta nome e Pix quando faltam, e aproveita os que a pessoa pôs em outro grupo. */
+/** Manda a mensagem na hora. Na primeira vez em cada grupo, a pessoa confirma nome e Pix antes de qualquer envio. */
 export function useWhatsApp() {
   const { user, groups, saveMyGroupProfile } = useFinance();
   const [asking, setAsking] = useState<{ group: SplitGroup; build?: BuildMessage } | null>(null);
-  const asked = useRef(new Set<string>());
+  const profileFor = (group: SplitGroup) => shareProfile(group, groups, user?.displayName ?? undefined);
 
-  const profileFor = (group: SplitGroup) => {
-    const mine = [group, ...groups].map((g) => g.members.find((m) => m.isCurrentUser));
-    return {
-      shareName: mine.find((m) => m?.shareName)?.shareName ?? user?.displayName ?? "",
-      pixKey: mine.find((m) => m?.pixKey)?.pixKey ?? "",
-    };
-  };
-
-  /** Grava o que mudou e devolve o grupo pronto para virar mensagem, sem esperar a tela atualizar. */
-  const withProfile = (group: SplitGroup, shareName: string, pix: string): SplitGroup => {
-    const me = group.members.find((m) => m.isCurrentUser);
-    const pixKey = pix || undefined;
-    if (!me || (me.shareName === shareName && me.pixKey === pixKey)) return group;
+  /** Grava e devolve o grupo pronto para virar mensagem, sem esperar a tela atualizar. */
+  const withProfile = (group: SplitGroup, shareName: string, pixKey: string): SplitGroup => {
     saveMyGroupProfile(group.id, { shareName, pixKey });
-    return { ...group, members: group.members.map((m) => (m === me ? { ...m, shareName, pixKey } : m)) };
+    return { ...group, members: group.members.map((m) => (m.isCurrentUser ? { ...m, shareName, pixKey } : m)) };
   };
 
   const send = (group: SplitGroup, build: BuildMessage) => {
-    const { shareName, pixKey } = profileFor(group);
-    const isMember = group.members.some((m) => m.isCurrentUser);
-    if (isMember && (!shareName || (!pixKey && !asked.current.has(group.id)))) {
-      setAsking({ group, build });
-      return;
-    }
-    openWhatsApp(build(isMember ? withProfile(group, shareName, pixKey) : group));
+    if (profileFor(group).isConfirmed) openWhatsApp(build(group));
+    else setAsking({ group, build });
   };
 
   const dialog = asking && (
     <ShareProfileDialog
-      {...profileFor(asking.group)}
+      shareName={profileFor(asking.group).shareName}
+      pixKey={profileFor(asking.group).pixKey}
       action={asking.build ? "Continuar no WhatsApp" : "Salvar"}
       onClose={() => setAsking(null)}
       onSave={(shareName, pixKey) => {
-        asked.current.add(asking.group.id);
         const ready = withProfile(asking.group, shareName, pixKey);
         if (asking.build) openWhatsApp(asking.build(ready));
         setAsking(null);
