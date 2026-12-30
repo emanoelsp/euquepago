@@ -24,7 +24,9 @@ interface Props {
 export function ReceiptToGroup({
   title, amountCents, dateISO, canSave, suggestedCategory, notes, initialGroupId, onSaved,
 }: Props) {
-  const { groups, categories, addGroupExpense, removeGroupExpense, notify } = useFinance();
+  const { user, groups: allGroups, categories, createGroup, addGroupMembers, addGroupExpense, removeGroupExpense, notify } = useFinance();
+  // Racha fechado não recebe gasto.
+  const groups = allGroups.filter((g) => !g.plan);
   const [groupId, setGroupId] = useState(
     initialGroupId === NEW_GROUP || groups.some((g) => g.id === initialGroupId)
       ? initialGroupId!
@@ -38,9 +40,10 @@ export function ReceiptToGroup({
 
   const existing = groups.find((g) => g.id === groupId);
   const isAlone = !existing || existing.members.length < 2;
+  const newMembers = isAlone ? membersFromNames(names).filter((m) => !m.email || m.email !== user?.email?.toLowerCase()) : [];
   const members = [
     ...(existing?.members ?? [{ id: "mem_eu", name: "Você", isCurrentUser: true }]),
-    ...(isAlone ? membersFromNames(names) : []),
+    ...newMembers,
   ];
   const me = members.find((m) => m.isCurrentUser);
   const payer = members.find((m) => m.id === payerId) ?? me ?? members[0];
@@ -74,6 +77,8 @@ export function ReceiptToGroup({
           members,
           expenses: [],
         };
+    if (!existing) createGroup(group);
+    else if (newMembers.length > 0) addGroupMembers(existing.id, newMembers);
     const expense = {
       id: generateId("gexp"),
       title: title.trim(),

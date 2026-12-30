@@ -13,11 +13,15 @@ rules_version = '2';
 // users/{uid}/usage/{AAAA-MM-DD} contador antigo de leituras, sem uso: so leitura e exclusao
 // receiptUsage/{codigo}/days/{AAAA-MM-DD}  receipts: leituras de nota no dia (so sobe, ate 30); o codigo
 //                                e o SHA-256 da identidade confirmada, ver receiptKey()
-// groups/{id}                    id, name, ownerUid e memberUids (imutaveis), createdAtISO, status, members,
-//                                expenses; opcionais: description, payments, importedToPersonal
+// groups/{id}                    id, name, ownerUid e memberUids (so o dono, imutaveis), createdAtISO, status,
+//                                members [{id, name, pixKey?}], memberEmails [e-mail], memberIdByKey {uid do dono
+//                                ou e-mail: participante}, profiles {participante: {shareName?, pixKey?}},
+//                                expenseById {id: gasto}, paymentById {id: pagamento}; opcionais: description,
+//                                plan {id: {fromMemberId, toMemberId, amountCents}}, lastChange {id, byUid}
+//                                Grupo antigo: listas expenses e payments, sem memberIdByKey, so para o dono.
 //
-// Data e texto AAAA-MM-DD: a regra confere o formato, nao se o dia existe. O conteudo das listas do
-// grupo nao pode ser percorrido por uma regra: so o tipo e o tamanho sao conferidos.
+// Data e texto AAAA-MM-DD: a regra confere o formato, nao se o dia existe. O conteudo de uma lista
+// nao pode ser percorrido por uma regra: so o tipo e o tamanho sao conferidos.
 // ===============================================================
 
 service cloud.firestore {
@@ -160,28 +164,158 @@ service cloud.firestore {
           < (request.time - duration.value(3, 'h')).date();
     }
 
-    // Grupos de rateio. Quem participa edita gastos e pagamentos; dono e contas com acesso
-    // nao mudam pelo app. Convite, quando existir, passa pelo servidor.
+    // Grupos de rateio. O dono cuida de quem participa e do fechamento; cada participante lanca gastos e
+    // cuida do proprio pagamento. Gastos e pagamentos mudam um por vez, e lastChange.id diz qual.
     match /groups/{groupId} {
+      // Vazio se o e-mail nao foi confirmado: senao, bastaria criar conta com o e-mail de outra pessoa.
+      function confirmedEmail() {
+        return request.auth.token.get('email_verified', false) == true
+          ? request.auth.token.get('email', '').lower() : '';
+      }
+
+      function isGroupOwner() {
+        return isOwner(resource.data.ownerUid);
+      }
+
       function isParticipant() {
         return isAuthenticated()
-          && (request.auth.uid == resource.data.ownerUid || request.auth.uid in resource.data.memberUids);
+          && (request.auth.uid in resource.data.memberUids
+            || (confirmedEmail() != '' && confirmedEmail() in resource.data.memberEmails));
+      }
+
+      function myMemberId() {
+        return request.auth.uid in resource.data.memberIdByKey
+          ? resource.data.memberIdByKey[request.auth.uid]
+          : resource.data.memberIdByKey[confirmedEmail()];
       }
 
       function isValidGroup() {
         let data = request.resource.data;
-        return data.keys().hasAll(['id', 'name', 'ownerUid', 'memberUids', 'createdAtISO', 'status', 'members', 'expenses'])
+        return data.keys().hasAll(['id', 'name', 'ownerUid', 'memberUids', 'createdAtISO', 'status', 'members',
+            'memberEmails', 'memberIdByKey', 'profiles', 'expenseById', 'paymentById'])
           && data.keys().hasOnly(['id', 'name', 'ownerUid', 'memberUids', 'createdAtISO', 'status', 'members',
-            'expenses', 'description', 'payments', 'importedToPersonal'])
+            'memberEmails', 'memberIdByKey', 'profiles', 'expenseById', 'paymentById', 'description', 'plan', 'lastChange'])
           && data.id == groupId
           && isText(data.name, 200)
           && isOptionalText(data, 'description', 1000)
           && data.createdAtISO is string && data.createdAtISO.size() <= 40
           && data.status in ['open', 'settled']
+          && (data.status == 'settled') == ('plan' in data)
+          && data.get('plan', {}) is map && data.get('plan', {}).size() <= 100
           && data.members is list && data.members.size() <= 100
-          && data.expenses is list && data.expenses.size() <= 2000
-          && data.get('payments', []) is list && data.get('payments', []).size() <= 2000
-          && data.get('importedToPersonal', false) is bool;
+          && data.memberEmails is list && data.memberEmails.size() <= 100
+          && data.memberIdByKey is map
+          // Dono mais um por e-mail: a lista da busca e o mapa de acesso andam juntos.
+          && data.memberIdByKey.keys().toSet() == data.memberEmails.toSet().union([data.ownerUid].toSet())
+          && data.profiles is map && data.profiles.size() <= 100
+          && data.expenseById is map && data.expenseById.size() <= 1000
+          && data.paymentById is map && data.paymentById.size() <= 1000;
+      }
+
+      function isValidExpense(expense, id) {
+        return expense.keys().hasOnly(['id', 'title', 'amountCents', 'dateISO', 'paidByMemberId', 'splitMode',
+            'shares', 'notes', 'byUid'])
+          && expense.id == id
+          && isText(expense.title, 300)
+          && isCents(expense.amountCents)
+          && isDateISO(expense.dateISO)
+          && isText(expense.paidByMemberId, 200)
+          && expense.splitMode in ['equal', 'exact']
+          && expense.shares is list && expense.shares.size() > 0 && expense.shares.size() <= 100
+          && isOptionalText(expense, 'notes', 2000)
+          && expense.byUid == request.auth.uid;
+      }
+
+      // Lanca ou apaga um gasto. Nao ha edicao, e racha fechado nao aceita mudanca.
+      function isExpenseChange() {
+        let id = request.resource.data.lastChange.id;
+        let before = resource.data.expenseById;
+        let after = request.resource.data.expenseById;
+        return resource.data.status == 'open'
+          && after.diff(before).affectedKeys() == [id].toSet()
+          && (id in before
+            ? !(id in after) && (isGroupOwner() || before[id].get('byUid', '') == request.auth.uid)
+            : isValidExpense(after[id], id));
+      }
+
+      function isValidPayment(payment, id) {
+        return payment.keys().hasOnly(['id', 'fromMemberId', 'toMemberId', 'amountCents', 'dateISO', 'status', 'via',
+            'contested', 'reasons', 'transactionId', 'byUid'])
+          && payment.id == id
+          && isText(payment.fromMemberId, 200)
+          && isText(payment.toMemberId, 200)
+          && isCents(payment.amountCents)
+          && isDateISO(payment.dateISO)
+          && payment.status in ['paid', 'pending']
+          && payment.via in ['manual', 'receipt']
+          && payment.get('contested', false) is bool
+          && payment.get('reasons', []) is list && payment.get('reasons', []).size() <= 6
+          && isOptionalText(payment, 'transactionId', 100)
+          && payment.byUid == request.auth.uid;
+      }
+
+      function isSameTransfer(a, b) {
+        return a.fromMemberId == b.fromMemberId && a.toMemberId == b.toMemberId && a.amountCents == b.amountCents;
+      }
+
+      // Quem recebe confirma ou contesta. Se ele nao tem acesso ao grupo, qualquer participante confirma.
+      function isReceiverSide(payment) {
+        return myMemberId() == payment.toMemberId
+          || !(payment.toMemberId in resource.data.memberIdByKey.values());
+      }
+
+      // Quem deve envia o comprovante do que esta no plano. Pago ou contestado, so quem recebe muda.
+      function isPayerReceipt(payment, id, before) {
+        return myMemberId() == payment.fromMemberId
+          && payment.via == 'receipt'
+          && payment.get('contested', false) == (id in before && before[id].get('contested', false))
+          && isSameTransfer(payment, resource.data.plan[id])
+          && (!(id in before) || before[id].get('status', 'paid') == 'pending')
+          && (payment.status == 'pending' || payment.get('contested', false) == false);
+      }
+
+      function isPaymentChange() {
+        let id = request.resource.data.lastChange.id;
+        let before = resource.data.paymentById;
+        let after = request.resource.data.paymentById;
+        return after.diff(before).affectedKeys() == [id].toSet()
+          && (id in after
+            ? isValidPayment(after[id], id)
+              && (!(id in before) || isSameTransfer(after[id], before[id]))
+              && (isReceiverSide(after[id]) || isPayerReceipt(after[id], id, before))
+            : isReceiverSide(before[id])
+              || (before[id].get('contested', false) == false
+                && (isGroupOwner() || before[id].get('byUid', '') == request.auth.uid)));
+      }
+
+      // Cada um cuida do proprio nome e Pix.
+      function isOwnProfileChange() {
+        let after = request.resource.data.profiles;
+        return after.diff(resource.data.profiles).affectedKeys().hasOnly([myMemberId()])
+          && (!(myMemberId() in after)
+            || (after[myMemberId()].keys().hasOnly(['shareName', 'pixKey'])
+              && isOptionalText(after[myMemberId()], 'shareName', 120)
+              && isOptionalText(after[myMemberId()], 'pixKey', 200)));
+      }
+
+      function isLeaving() {
+        let after = request.resource.data;
+        return resource.data.memberEmails.toSet().difference(after.memberEmails.toSet()) == [confirmedEmail()].toSet()
+          && after.memberEmails.toSet().difference(resource.data.memberEmails.toSet()).size() == 0
+          && after.memberIdByKey.diff(resource.data.memberIdByKey).affectedKeys() == [confirmedEmail()].toSet()
+          && isOwnProfileChange();
+      }
+
+      function isAllowedChange() {
+        let changed = request.resource.data.diff(resource.data).affectedKeys();
+        return (changed.hasOnly(['expenseById', 'lastChange']) && isExpenseChange())
+          || (changed.hasOnly(['paymentById', 'lastChange']) && isPaymentChange())
+          || (changed.hasOnly(['profiles']) && isOwnProfileChange())
+          || (changed.hasOnly(['memberEmails', 'memberIdByKey', 'profiles']) && isLeaving())
+          || (isGroupOwner() && changed.hasOnly(['name', 'description', 'members', 'memberEmails', 'memberIdByKey',
+            'profiles', 'status', 'plan']))
+          // Converte o grupo antigo, que so o dono via.
+          || (isGroupOwner() && !('memberIdByKey' in resource.data));
       }
 
       allow read: if isParticipant();
@@ -195,7 +329,8 @@ service cloud.firestore {
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.memberUids == resource.data.memberUids
         && request.resource.data.createdAtISO == resource.data.createdAtISO
-        && isValidGroup();
+        && isValidGroup()
+        && isAllowedChange();
 
       allow delete: if isOwner(resource.data.ownerUid);
     }

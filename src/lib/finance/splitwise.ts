@@ -22,14 +22,16 @@ export function splitEquallyCents(totalCents: number, memberIds: string[]): Grou
   });
 }
 
-/** "Ana, Bia" vira participantes de um grupo; repetido ou vazio não conta. */
+/** "Ana, bia@email.com" vira participantes; quem vem por e-mail já ganha acesso. Repetido ou vazio não conta. */
 export function membersFromNames(text: string): GroupMember[] {
   const names = text.split(",").map((name) => name.trim().slice(0, 120));
   const unique = names.filter((name, i) => name && names.findIndex((n) => n.toLowerCase() === name.toLowerCase()) === i);
-  return unique.map((name, i) => ({ id: `mem_${i + 1}`, name }));
+  return unique.map((name, i) => {
+    const id = `mem_${i + 1}`;
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) ? { id, name: name.split("@")[0], email: name.toLowerCase() } : { id, name };
+  });
 }
 
-/** Id da saída que guarda a parte da pessoa em um gasto: excluir o gasto acha a saída por aqui. */
 /** Conta que a pessoa pagou inteira, dividida por igual com o grupo todo. `null` se não há com quem dividir. */
 export function equalExpensePaidByMe(
   group: SplitGroup,
@@ -41,6 +43,7 @@ export function equalExpensePaidByMe(
   return { ...input, paidByMemberId: me.id, splitMode: "equal", shares };
 }
 
+/** Id da saída que guarda a parte da pessoa em um gasto: excluir o gasto acha a saída por aqui. */
 export const ownShareId = (expenseId: string) => `tx_${expenseId}`;
 
 /** Quanto da parte da pessoa no grupo ainda não está nas saídas dela. */
@@ -91,6 +94,7 @@ export function computeGroupSettlement(
   }
 
   for (const p of payments) {
+    if (p.status === "pending") continue;
     netBalances[p.fromMemberId] = (netBalances[p.fromMemberId] ?? 0) + p.amountCents;
     netBalances[p.toMemberId] = (netBalances[p.toMemberId] ?? 0) - p.amountCents;
   }
@@ -137,7 +141,7 @@ export function computeGroupSettlement(
 
 export type GroupActivityItem = { id: string; dateISO: string; amountCents: number } & (
   | { kind: "expense"; title: string; payerId: string; /** > 0 a pessoa recebe, < 0 ela deve. */ myEffectCents: number }
-  | { kind: "payment"; fromId: string; toId: string }
+  | { kind: "payment"; fromId: string; toId: string; isPending: boolean }
 );
 
 /** Gastos e pagamentos do mais novo para o mais antigo, separados por mês. */
@@ -161,6 +165,7 @@ export function groupActivity(group: SplitGroup): { monthKey: string; items: Gro
       amountCents: p.amountCents,
       fromId: p.fromMemberId,
       toId: p.toMemberId,
+      isPending: p.status === "pending",
     })),
   ].sort((a, b) => b.dateISO.localeCompare(a.dateISO));
 

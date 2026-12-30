@@ -30,7 +30,8 @@ export default function ExclusaoDeDadosPage() {
         <h2 className="card-title">O que é apagado</h2>
         <p className="mt-1">
           Sua conta, lançamentos, categorias e limites, e os grupos que você criou, com nomes, e-mails e chaves Pix
-          dos participantes.
+          dos participantes. Nos grupos criados por outra pessoa, você sai, e o e-mail, o nome e o Pix que você informou
+          são apagados.
         </p>
       </section>
       <section>
@@ -38,7 +39,12 @@ export default function ExclusaoDeDadosPage() {
         <p className="mt-1">
           Se você leu notas no dia da exclusão, ficam a quantidade de leituras daquele dia e um código gerado a partir
           do seu e-mail ou do seu Facebook, para o limite diário não recomeçar com uma conta nova. O código não mostra
-          seu e-mail, e não guardamos nome nem valores junto. As fotos das notas não são guardadas por nós.
+          seu e-mail, e não guardamos nome nem valores junto. As fotos das notas e dos comprovantes não são guardadas por
+          nós.
+        </p>
+        <p className="mt-3">
+          Em grupo de outra pessoa ficam os gastos e pagamentos lançados, com o nome que ela deu a você, porque fazem parte
+          da conta de todos.
         </p>
       </section>
       <section>

@@ -53,6 +53,8 @@ export interface GroupMember {
   email?: string;
   pixKey?: string;
   isCurrentUser?: boolean;
+  /** Tem conta com acesso ao grupo: vê tudo e confirma o que recebe. */
+  hasAccess?: boolean;
   /** Nome usado nas mensagens; na tela, a própria pessoa aparece como "Você". */
   shareName?: string;
 }
@@ -71,6 +73,8 @@ export interface GroupExpense {
   splitMode: "equal" | "exact";
   shares: GroupExpenseShare[];
   notes?: string;
+  /** Conta que lançou; ausente no modo local e em gastos antigos. */
+  byUid?: string;
 }
 
 /** Pagamento feito fora do app para acertar as contas do grupo. */
@@ -80,6 +84,16 @@ export interface GroupPayment {
   toMemberId: string;
   amountCents: number;
   dateISO: string;
+  /** Ausente = pago. Pendente aparece no grupo, mas não abate a dívida. */
+  status?: "paid" | "pending";
+  via?: "manual" | "receipt";
+  /** Quem recebe disse que não recebeu: só ele volta a marcar como pago. */
+  contested?: boolean;
+  /** Por que o comprovante não foi aceito. */
+  reasons?: string[];
+  /** Código da transação no comprovante; impede usar o mesmo duas vezes. */
+  transactionId?: string;
+  byUid?: string;
 }
 
 export interface SplitGroup {
@@ -87,14 +101,15 @@ export interface SplitGroup {
   name: string;
   description?: string;
   ownerUid?: string;
+  ownerMemberId?: string;
   memberUids?: string[];
   createdAtISO: string;
   status: "open" | "settled";
   members: GroupMember[];
   expenses: GroupExpense[];
   payments?: GroupPayment[];
-  /** Só em grupos antigos; hoje o que já foi lançado sai de `groupExpenseRef`. */
-  importedToPersonal?: boolean;
+  /** Quem paga quem, congelado ao fechar o racha. O pagamento usa o mesmo id. */
+  plan?: Record<string, SettlementTransfer>;
 }
 
 export interface SettlementTransfer {
@@ -128,4 +143,16 @@ export interface ReceiptOCRResult {
 export interface EntryDraft {
   title: string;
   amountText: string;
+}
+
+/** O que o Gemini leu de um comprovante de pagamento. Campo ilegível vem vazio ou zero. */
+export interface PaymentReading {
+  isPayment: boolean;
+  isCompleted: boolean;
+  amountCents: number;
+  dateISO: string;
+  recipientName: string;
+  recipientKey: string;
+  transactionId: string;
+  confidence: number;
 }

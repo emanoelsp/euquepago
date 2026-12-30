@@ -1,0 +1,211 @@
+import { assertFails, assertSucceeds, type RulesTestEnvironment, type TokenOptions } from "@firebase/rules-unit-testing";
+import {
+  collection, deleteDoc, doc, FieldPath, getDoc, getDocs, query, setDoc, updateDoc, where, type Firestore,
+} from "firebase/firestore";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
+import { FIRESTORE_SETTINGS } from "@/lib/firebase/client";
+import {
+  addGroupMembersFirestore, createGroupFirestore, leaveGroupFirestore, setGroupExpenseFirestore, setGroupPaymentFirestore,
+  setGroupPlanFirestore, setGroupProfileFirestore, setMemberAccessFirestore, watchGroups,
+} from "@/lib/storage/groupStore";
+import type { GroupExpense, GroupPayment, SplitGroup } from "@/types/finance";
+import { criarAmbiente, seed } from "./helpers";
+
+let env: RulesTestEnvironment;
+beforeAll(async () => {
+  env = await criarAmbiente();
+});
+afterAll(() => env.cleanup());
+
+const conta = (uid: string, extra: TokenOptions = {}) =>
+  env.authenticatedContext(uid, { email: `${uid}@teste.com`, email_verified: true, ...extra })
+    .firestore(FIRESTORE_SETTINGS) as unknown as Firestore;
+const g1 = (db: Firestore) => doc(db, "groups/g1");
+
+const grupo: SplitGroup = {
+  id: "g1", name: "Praia", createdAtISO: "2027-01-01", status: "open", expenses: [],
+  members: [
+    { id: "eu", name: "Você", isCurrentUser: true },
+    { id: "m_bia", name: "Bia", email: "Bia@teste.com" },
+    { id: "m_caio", name: "Caio", email: "caio@teste.com" },
+    { id: "m_dan", name: "Dan" },
+  ],
+};
+const gasto = (id: string, paidByMemberId = "eu"): GroupExpense => ({
+  id, title: id, amountCents: 3000, dateISO: "2027-01-05", paidByMemberId, splitMode: "equal",
+  shares: [{ memberId: "eu", amountCents: 1500 }, { memberId: "m_bia", amountCents: 1500 }],
+});
+const DEVE = { fromMemberId: "m_bia", toMemberId: "eu", amountCents: 1500 };
+const plano = { t1: DEVE, t2: { fromMemberId: "m_caio", toMemberId: "m_bia", amountCents: 700 }, t3: { ...DEVE, toMemberId: "m_dan" } };
+const pagamento = (id: keyof typeof plano, extra: Partial<GroupPayment> = {}): GroupPayment => ({
+  id, ...plano[id], dateISO: "2027-01-10", status: "paid", via: "receipt", ...extra,
+});
+const pagar = (uid: string, p: GroupPayment) => setGroupPaymentFirestore(conta(uid), uid, "g1", p.id, p);
+const fechar = () => setGroupPlanFirestore(conta("ana"), "g1", plano);
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await createGroupFirestore(conta("ana"), "ana", "Ana", grupo);
+});
+
+const ver = (uid: string, email: string | null = `${uid}@teste.com`) =>
+  new Promise<SplitGroup[]>((resolve, reject) => {
+    const parar = watchGroups(conta(uid), { uid, email }, uid, (grupos) => {
+      setTimeout(() => parar());
+      resolve(grupos);
+    }, reject);
+  });
+
+it("quem foi posto pelo e-mail vê o grupo, como ele mesmo; quem não foi não vê", async () => {
+  const [visto] = await ver("bia");
+  expect(visto.members.map((m) => [m.name, Boolean(m.isCurrentUser), m.hasAccess])).toEqual([
+    ["Ana", false, true], ["Você", true, true], ["Caio", false, true], ["Dan", false, false],
+  ]);
+  expect((await ver("ana"))[0].members[0]).toMatchObject({ name: "Você", isCurrentUser: true });
+  expect(await ver("eva")).toEqual([]);
+  await assertFails(getDoc(g1(conta("eva"))));
+});
+
+it("e-mail sem confirmação não abre o grupo de ninguém", async () => {
+  const falsa = conta("falsa", { email: "bia@teste.com", email_verified: false });
+  await assertFails(getDoc(g1(falsa)));
+  await assertFails(getDocs(query(collection(falsa, "groups"), where("memberEmails", "array-contains", "bia@teste.com"))));
+});
+
+it("gasto de uma conta chega na outra em tempo real, sem recarregar", async () => {
+  const vistos: string[][] = [];
+  const parar = watchGroups(conta("bia"), { uid: "bia", email: "bia@teste.com" }, "Bia",
+    ([g]) => vistos.push(g?.expenses.map((e) => e.id) ?? []), (e) => { throw e; });
+  await expect.poll(() => vistos.length).toBeGreaterThan(0);
+  await setGroupExpenseFirestore(conta("ana"), "ana", "g1", "hotel", gasto("hotel"));
+  await expect.poll(() => vistos.at(-1)).toEqual(["hotel"]);
+  parar();
+});
+
+it("duas pessoas lançando ao mesmo tempo: os dois gastos ficam", async () => {
+  await Promise.all([
+    setGroupExpenseFirestore(conta("ana"), "ana", "g1", "hotel", gasto("hotel")),
+    setGroupExpenseFirestore(conta("bia"), "bia", "g1", "mercado", gasto("mercado", "m_bia")),
+  ]);
+  expect((await ver("caio"))[0].expenses.map((e) => e.id).sort()).toEqual(["hotel", "mercado"]);
+});
+
+it("só quem lançou ou o dono apaga o gasto, e ninguém edita", async () => {
+  await setGroupExpenseFirestore(conta("bia"), "bia", "g1", "a", gasto("a"));
+  await setGroupExpenseFirestore(conta("bia"), "bia", "g1", "b", gasto("b"));
+  await assertFails(setGroupExpenseFirestore(conta("caio"), "caio", "g1", "a", null));
+  await assertFails(setGroupExpenseFirestore(conta("bia"), "bia", "g1", "a", { ...gasto("a"), amountCents: 1 }));
+  await assertSucceeds(setGroupExpenseFirestore(conta("bia"), "bia", "g1", "a", null));
+  await assertSucceeds(setGroupExpenseFirestore(conta("ana"), "ana", "g1", "b", null));
+});
+
+it("gasto malformado, em nome de outro ou escondido junto de outro é recusado", async () => {
+  const bia = conta("bia");
+  const lancar = (e: object) => setGroupExpenseFirestore(bia, "bia", "g1", "x", { ...gasto("x"), ...e } as GroupExpense);
+  await assertFails(lancar({ amountCents: "3000" }));
+  await assertFails(lancar({ title: "x".repeat(301) }));
+  await assertFails(lancar({ extra: 1 }));
+  await assertFails(updateDoc(g1(bia), "expenseById.x", { ...gasto("x"), byUid: "ana" }, "lastChange", { id: "x", byUid: "bia" }));
+  await assertFails(updateDoc(g1(bia),
+    "expenseById.x", { ...gasto("x"), byUid: "bia" }, "expenseById.y", { ...gasto("y"), byUid: "ana" },
+    "lastChange", { id: "x", byUid: "bia" }));
+});
+
+it("participante não mexe em acesso, dono, nome, fechamento nem apaga o grupo", async () => {
+  const bia = conta("bia");
+  await assertFails(setMemberAccessFirestore(bia, "g1", "m_dan", null, "eva@teste.com"));
+  await assertFails(updateDoc(g1(bia), { ownerUid: "bia" }));
+  await assertFails(updateDoc(g1(bia), { name: "Meu" }));
+  await assertFails(updateDoc(g1(bia), new FieldPath("memberIdByKey", "bia@teste.com"), "eu"));
+  await assertFails(setGroupPlanFirestore(bia, "g1", plano));
+  await assertFails(deleteDoc(g1(bia)));
+});
+
+it("dono dá e tira acesso; quem saiu deixa de ver", async () => {
+  await setMemberAccessFirestore(conta("ana"), "g1", "m_bia", "bia@teste.com", null);
+  expect(await ver("bia")).toEqual([]);
+  await addGroupMembersFirestore(conta("ana"), "g1", [{ id: "m_eva", name: "Eva", email: "eva@teste.com" }]);
+  expect((await ver("eva"))[0].members.find((m) => m.isCurrentUser)?.id).toBe("m_eva");
+});
+
+it("a pessoa sai sozinha, e só tira a si mesma", async () => {
+  await setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { shareName: "Beatriz", pixKey: "bia@pix" });
+  await assertFails(leaveGroupFirestore(conta("bia"), "g1", "m_caio", "caio@teste.com"));
+  await assertSucceeds(leaveGroupFirestore(conta("bia"), "g1", "m_bia", "bia@teste.com"));
+  expect(await ver("bia")).toEqual([]);
+  expect(JSON.stringify((await getDoc(g1(conta("ana")))).data())).not.toMatch(/bia@|Beatriz/);
+});
+
+it("cada um muda só o próprio Pix", async () => {
+  await assertSucceeds(setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { pixKey: "bia@pix" }));
+  await assertFails(setGroupProfileFirestore(conta("bia"), "g1", "eu", { pixKey: "golpe@pix" }));
+  await assertFails(setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { pixKey: "x".repeat(201) }));
+});
+
+it("racha fechado não recebe nem perde gasto; reaberto, recebe", async () => {
+  await setGroupExpenseFirestore(conta("bia"), "bia", "g1", "a", gasto("a"));
+  await fechar();
+  await assertFails(setGroupExpenseFirestore(conta("bia"), "bia", "g1", "b", gasto("b")));
+  await assertFails(setGroupExpenseFirestore(conta("bia"), "bia", "g1", "a", null));
+  await setGroupPlanFirestore(conta("ana"), "g1", null);
+  await assertSucceeds(setGroupExpenseFirestore(conta("bia"), "bia", "g1", "b", gasto("b")));
+});
+
+it("comprovante: só quem deve, com o racha fechado e o valor do plano", async () => {
+  await assertFails(pagar("bia", pagamento("t1")));
+  await fechar();
+  await assertFails(pagar("caio", pagamento("t1")));
+  await assertFails(pagar("bia", pagamento("t1", { amountCents: 1 })));
+  await assertFails(pagar("bia", pagamento("t1", { via: "manual" })));
+  await assertSucceeds(pagar("bia", pagamento("t1", { status: "pending", reasons: ["valor"] })));
+  await assertSucceeds(pagar("bia", pagamento("t1")));
+  await assertSucceeds(pagar("caio", pagamento("t2")));
+});
+
+it("quem recebe confirma e contesta; contestado, quem deve não volta para pago nem apaga", async () => {
+  await fechar();
+  await pagar("bia", pagamento("t1"));
+  await assertSucceeds(pagar("ana", pagamento("t1", { status: "pending", contested: true })));
+  await assertFails(pagar("bia", pagamento("t1")));
+  await assertFails(pagar("bia", pagamento("t1", { contested: true })));
+  await assertFails(setGroupPaymentFirestore(conta("bia"), "bia", "g1", "t1", null));
+  await assertSucceeds(pagar("bia", pagamento("t1", { status: "pending", contested: true })));
+  await assertSucceeds(pagar("ana", pagamento("t1", { via: "manual" })));
+});
+
+it("o dono devedor também não confirma por quem recebe", async () => {
+  await setGroupPlanFirestore(conta("ana"), "g1", { t9: { fromMemberId: "eu", toMemberId: "m_bia", amountCents: 50 } });
+  const p = { id: "t9", fromMemberId: "eu", toMemberId: "m_bia", amountCents: 50, dateISO: "2027-01-10", status: "paid" as const };
+  await assertFails(pagar("ana", { ...p, via: "manual" }));
+  await assertSucceeds(pagar("bia", { ...p, via: "manual" }));
+});
+
+it("por quem não usa o app, qualquer participante marca como pago", async () => {
+  await fechar();
+  await assertSucceeds(pagar("caio", pagamento("t3", { via: "manual" })));
+});
+
+it("grupo antigo, em listas, é convertido pelo dono sem perder nada", async () => {
+  await seed(env, {
+    "groups/velho": {
+      id: "velho", name: "Casa", ownerUid: "leo", memberUids: ["leo"], createdAtISO: "2026-01-01", status: "open",
+      members: [{ id: "eu", name: "Você", isCurrentUser: true }, { id: "m1", name: "Rui" }],
+      expenses: [gasto("luz")], payments: [{ id: "p1", fromMemberId: "m1", toMemberId: "eu", amountCents: 5, dateISO: "2026-02-01" }],
+    },
+  });
+  const parar = watchGroups(conta("leo"), { uid: "leo", email: "leo@teste.com" }, "Leo", () => {}, (e) => { throw e; });
+  await expect.poll(async () => (await getDoc(doc(conta("leo"), "groups/velho"))).data()?.memberIdByKey).toEqual({ leo: "eu" });
+  parar();
+  const [g] = await ver("leo");
+  expect([g.members[0].name, g.expenses[0].id, g.payments?.[0].id]).toEqual(["Você", "luz", "p1"]);
+});
+
+it("ninguém cria grupo em nome de outra conta, nem acesso fora da lista", async () => {
+  const base = (await getDoc(g1(conta("ana")))).data()!;
+  const criar = (extra: object) => setDoc(doc(conta("caio"), "groups/g9"), { ...base, id: "g9", ownerUid: "caio", memberUids: ["caio"], memberEmails: [], memberIdByKey: { caio: "eu" }, ...extra });
+  await assertFails(criar({ ownerUid: "ana", memberUids: ["ana"], memberIdByKey: { ana: "eu" } }));
+  await assertFails(criar({ memberUids: ["caio", "ana"] }));
+  await assertFails(criar({ memberIdByKey: { caio: "eu", ana: "m_bia" } }));
+  await assertFails(criar({ segredo: 1 }));
+  await assertSucceeds(criar({}));
+});

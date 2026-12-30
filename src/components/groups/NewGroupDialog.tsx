@@ -7,7 +7,7 @@ import { membersFromNames } from "@/lib/finance/splitwise";
 import { generateId } from "@/lib/utils";
 
 export function NewGroupDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (groupId: string) => void }) {
-  const { saveGroup } = useFinance();
+  const { user, createGroup } = useFinance();
   const [name, setName] = useState("");
   const [people, setPeople] = useState("");
 
@@ -15,12 +15,12 @@ export function NewGroupDialog({ onClose, onCreated }: { onClose: () => void; on
     e.preventDefault();
     if (!name.trim()) return;
     const id = generateId("grp");
-    saveGroup({
+    createGroup({
       id,
       name: name.trim(),
       createdAtISO: new Date().toISOString(),
       status: "open",
-      members: [{ id: "mem_eu", name: "Você", isCurrentUser: true }, ...membersFromNames(people)],
+      members: [{ id: "mem_eu", name: "Você", isCurrentUser: true }, ...membersFromNames(people).filter((m) => !m.email || m.email !== user?.email?.toLowerCase())],
       expenses: [],
     });
     onCreated(id);
@@ -39,8 +39,8 @@ export function NewGroupDialog({ onClose, onCreated }: { onClose: () => void; on
           <label htmlFor="group-people" className="label">
             Quem participa, além de você
           </label>
-          <input id="group-people" maxLength={600} placeholder="Ana, Bia, Carlos" value={people} onChange={(e) => setPeople(e.target.value)} className="field" />
-          <p className="mt-1.5 text-sm text-muted">Separe os nomes por vírgula. Ninguém precisa ter o app.</p>
+          <input id="group-people" maxLength={600} placeholder={user ? "Ana, bia@email.com, Carlos" : "Ana, Bia, Carlos"} value={people} onChange={(e) => setPeople(e.target.value)} className="field" />
+          <p className="mt-1.5 text-sm text-muted">Separe por vírgula. {user ? "Quem você puser pelo e-mail já vê o grupo na conta dele." : "Ninguém precisa ter o app."}</p>
         </div>
         <button type="submit" disabled={!name.trim()} className="btn-primary w-full">
           Criar grupo

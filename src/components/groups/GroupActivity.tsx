@@ -2,13 +2,25 @@
 
 import { HandCoins, Receipt, Trash2 } from "lucide-react";
 import { useFinance } from "@/context/FinanceContext";
-import { groupActivity } from "@/lib/finance/splitwise";
+import { canConfirm } from "@/lib/finance/settlement";
+import { groupActivity, type GroupActivityItem } from "@/lib/finance/splitwise";
 import { formatBRL, formatMonthLabel } from "@/lib/utils";
 import type { SplitGroup } from "@/types/finance";
 
 /** Gastos e pagamentos por mês. À direita, sempre o efeito de cada um no bolso da própria pessoa. */
-export function GroupActivity({ group, onDeletePayment }: { group: SplitGroup; onDeletePayment: (paymentId: string) => void }) {
-  const { removeGroupExpense } = useFinance();
+export function GroupActivity({ group }: { group: SplitGroup }) {
+  const { user, removeGroupExpense, removeGroupPayment } = useFinance();
+  const isOwner = !group.ownerUid || group.ownerUid === user?.uid;
+
+  /** O mesmo que as rules aceitam: gasto, quem lançou ou o dono; pagamento, também quem recebe. */
+  const canDelete = (item: GroupActivityItem) => {
+    if (item.kind === "expense") {
+      return !group.plan && (isOwner || group.expenses.find((e) => e.id === item.id)?.byUid === user?.uid);
+    }
+    const payment = group.payments?.find((p) => p.id === item.id);
+    if (!payment) return false;
+    return canConfirm(group, payment) || (!payment.contested && (isOwner || payment.byUid === user?.uid));
+  };
   const months = groupActivity(group);
   const names = new Map(group.members.map((m) => [m.id, m.name]));
 
@@ -51,7 +63,7 @@ export function GroupActivity({ group, onDeletePayment }: { group: SplitGroup; o
                     <p className="break-words font-medium leading-snug">{title}</p>
                     <p className="text-sm text-muted">
                       {isPayment
-                        ? "Pagamento"
+                        ? item.isPending ? "Pagamento em conferência" : "Pagamento"
                         : `${names.get(item.payerId) ?? "Alguém"} pagou ${formatBRL(item.amountCents)}`}
                     </p>
                   </div>
@@ -69,13 +81,15 @@ export function GroupActivity({ group, onDeletePayment }: { group: SplitGroup; o
                       </>
                     )}
                   </p>
-                  <button
-                    onClick={() => (isPayment ? onDeletePayment(item.id) : removeGroupExpense(group.id, item.id))}
-                    aria-label={`Excluir ${title}`}
-                    className="btn-icon -mr-2"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  {canDelete(item) && (
+                    <button
+                      onClick={() => (isPayment ? removeGroupPayment(group.id, item.id) : removeGroupExpense(group.id, item.id))}
+                      aria-label={`Excluir ${title}`}
+                      className="btn-icon -mr-2"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </li>
               );
             })}

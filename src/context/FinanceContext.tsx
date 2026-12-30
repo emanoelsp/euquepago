@@ -28,7 +28,6 @@ import { buildInitialSeedData, STARTER_CATEGORIES } from "@/lib/storage/seed";
 import {
   deleteAccountDataFirestore,
   deleteCategoryFirestore,
-  deleteGroupFirestore,
   deleteTransactionsFirestore,
   loadFirestoreState,
   loadLocalState,
@@ -36,13 +35,14 @@ import {
   saveLocalState,
   upsertBatchTransactionsFirestore,
   upsertCategoryFirestore,
-  upsertGroupFirestore,
   upsertTransactionFirestore,
   type FinanceStateSnapshot,
 } from "@/lib/storage/repository";
 import { generateId, getTodayISO } from "@/lib/utils";
-import { ownShareId } from "@/lib/finance/splitwise";
-import type { Category, GroupExpense, SplitGroup, Transaction } from "@/types/finance";
+import { groupNews } from "@/lib/finance/settlement";
+import { normalizeEmail, watchGroups, type Viewer } from "@/lib/storage/groupStore";
+import { accountName, useGroupActions } from "@/context/useGroupActions";
+import type { Category, SplitGroup, Transaction } from "@/types/finance";
 
 export interface Notice {
   id: string;
@@ -53,7 +53,7 @@ export interface Notice {
 
 type NewTransaction = Omit<Transaction, "id" | "createdAtISO" | "competenceMonth">;
 
-interface FinanceContextValue extends FinanceStateSnapshot {
+interface FinanceContextValue extends FinanceStateSnapshot, GroupActions {
   status: "loading" | "ready" | "error";
   user: User | null;
   storageMode: "firebase" | "local";
@@ -79,16 +79,17 @@ interface FinanceContextValue extends FinanceStateSnapshot {
   deleteTransaction: (txId: string, scope?: EditScope) => void;
   saveCategory: (category: Category) => void;
   removeCategory: (categoryId: string) => void;
-  saveGroup: (group: SplitGroup) => void;
-  removeGroup: (groupId: string) => void;
-  /** Com `ownShare`, a parte da própria pessoa também entra nas saídas dela. */
-  addGroupExpense: (group: SplitGroup, expense: GroupExpense, ownShare?: Pick<Transaction, "categoryId" | "notes">) => void;
-  /** Tira o gasto do grupo e, junto, a parte que ele tinha lançado nas saídas. */
-  removeGroupExpense: (groupId: string, expenseId: string) => void;
   importFullBackup: (snapshot: FinanceStateSnapshot) => Promise<void>;
   resetDemoData: () => void;
   startEmpty: () => void;
 }
+
+type GroupActions = ReturnType<typeof useGroupActions>;
+
+const viewerOf = (user: User): Viewer => ({
+  uid: user.uid,
+  email: user.emailVerified && user.email ? normalizeEmail(user.email) : null,
+});
 
 const EMPTY: FinanceStateSnapshot = { categories: [], recurrences: [], transactions: [], groups: [] };
 
@@ -115,6 +116,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const dataRef = useRef(EMPTY);
   const userRef = useRef<User | null>(null);
   const loadSeq = useRef(0);
+  const loadedSeq = useRef(0);
+  const groupsRef = useRef<{ latest: SplitGroup[]; stop: () => void }>({ latest: [], stop: () => {} });
 
   const notify = useCallback((next: Omit<Notice, "id">) => setNotice({ ...next, id: generateId("aviso") }), []);
 
@@ -138,19 +141,61 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [notify, show]
   );
 
+  /** Liga a escuta dos grupos; a promessa resolve na primeira resposta, e as seguintes atualizam a tela. */
+  const followGroups = useCallback(
+    (db: Firestore, account: User, seq: number) =>
+      new Promise<void>((resolve, reject) => {
+        const stop = watchGroups(
+          db,
+          viewerOf(account),
+          accountName(account),
+          (groups) => {
+            if (seq !== loadSeq.current) return;
+            groupsRef.current.latest = groups;
+            resolve();
+            if (loadedSeq.current !== seq) return;
+            const news = groupNews(dataRef.current.groups, groups, account.uid);
+            show({ ...dataRef.current, groups });
+            if (news) notify({ tone: "success", text: news });
+          },
+          (err, isShared) => {
+            if (isShared) {
+              console.error("Erro ao buscar grupos compartilhados:", err);
+              notify({ tone: "error", text: "Não deu para carregar os grupos que outras pessoas dividiram com você." });
+              return;
+            }
+            reject(err);
+            if (seq !== loadSeq.current || loadedSeq.current !== seq || !userRef.current) return;
+            console.error("Erro ao acompanhar os grupos:", err);
+            notify({ tone: "error", text: "Os grupos pararam de atualizar. Recarregue a página." });
+          }
+        );
+        groupsRef.current.stop = stop;
+      }),
+    [notify, show]
+  );
+
   const load = useCallback(
     async (account: User | null, { silent = false } = {}) => {
       const seq = ++loadSeq.current;
+      groupsRef.current.stop();
       if (!silent) setStatus("loading");
       try {
         const { db } = getFirebaseServices();
         if (account && !db) throw new Error("Firestore indisponível.");
         const loaded =
-          account && db ? await loadFirestoreState(db, account.uid) : { ...loadLocalState(), fromCache: false };
+          account && db
+            ? await Promise.all([loadFirestoreState(db, account.uid), followGroups(db, account, seq)]).then(([state]) => ({
+                ...state,
+                groups: groupsRef.current.latest,
+              }))
+            : { ...loadLocalState(), fromCache: false };
         if (seq !== loadSeq.current) return;
 
         const { fromCache, ...snapshot } = loaded;
-        show(snapshot);
+        // Grupo que chegou enquanto o resto carregava já está em `latest`.
+        show(account ? { ...snapshot, groups: groupsRef.current.latest } : snapshot);
+        loadedSeq.current = seq;
         setStatus("ready");
 
         // Sem conexão, a regra pode ter sido encerrada em outro aparelho: só avança com dado do servidor.
@@ -169,7 +214,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         if (seq === loadSeq.current) setStatus("error");
       }
     },
-    [apply, show]
+    [apply, followGroups, show]
   );
 
   /** Envia para a nuvem sem travar a tela; sem internet, o Firestore guarda e envia depois. */
@@ -195,6 +240,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
     let unsubscribe = () => {};
     let cancelled = false;
+    const following = groupsRef.current;
     void clearPendingCache().then(() => {
       if (cancelled) return;
       unsubscribe = onAuthStateChanged(auth, (account) => {
@@ -208,6 +254,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
       unsubscribe();
+      following.stop();
     };
   }, [load, show]);
 
@@ -232,6 +279,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       return false;
     }
     setIdentityConfirmed(hasConfirmedIdentity(user));
+    // Com o e-mail confirmado, aparecem os grupos que outras pessoas dividiram com ela.
+    if (user.emailVerified) void load(user, { silent: true });
     return hasConfirmedIdentity(user);
   };
 
@@ -253,7 +302,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     try {
       // Os dados primeiro: sem a conta, as rules não deixam mais apagar.
       const { claims } = await user.getIdTokenResult();
-      await deleteAccountDataFirestore(db, user.uid, claims);
+      await deleteAccountDataFirestore(db, viewerOf(user), claims);
       await deleteUser(user);
     } catch (err) {
       console.error("Erro ao excluir a conta:", err);
@@ -349,72 +398,12 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     sync((db, uid) => deleteCategoryFirestore(db, uid, categoryId));
   };
 
-  const saveGroup = (group: SplitGroup) => {
-    apply({ groups: upsertById(dataRef.current.groups, [group]) });
-    sync((db, uid) => upsertGroupFirestore(db, uid, group));
-  };
-
-  const removeGroup = (groupId: string) => {
-    apply({ groups: dataRef.current.groups.filter((g) => g.id !== groupId) });
-    sync((db) => deleteGroupFirestore(db, groupId));
-  };
-
-  const addGroupExpense: FinanceContextValue["addGroupExpense"] = (group, expense, ownShare) => {
-    saveGroup({ ...group, expenses: [expense, ...group.expenses] });
-    const me = group.members.find((m) => m.isCurrentUser);
-    const share = expense.shares.find((s) => s.memberId === me?.id);
-    if (!ownShare || !share) return;
-    const tx: Transaction = {
-      ...ownShare,
-      id: ownShareId(expense.id),
-      type: "expense",
-      nature: "variable",
-      title: expense.title,
-      amountCents: share.amountCents,
-      dateISO: expense.dateISO,
-      competenceMonth: expense.dateISO.slice(0, 7),
-      status: "paid",
-      groupExpenseRef: { groupId: group.id, groupName: group.name },
-      createdAtISO: new Date().toISOString(),
-    };
-    apply({ transactions: [tx, ...dataRef.current.transactions] });
-    sync((db, uid) => upsertTransactionFirestore(db, uid, tx));
-  };
-
-  const removeGroupExpense = (groupId: string, expenseId: string) => {
-    const { groups, transactions } = dataRef.current;
-    const group = groups.find((g) => g.id === groupId);
-    const expense = group?.expenses.find((e) => e.id === expenseId);
-    if (!group || !expense) return;
-    const ownShare = transactions.find((t) => t.id === ownShareId(expenseId));
-
-    saveGroup({ ...group, expenses: group.expenses.filter((e) => e.id !== expenseId) });
-    if (ownShare) {
-      apply({ transactions: transactions.filter((t) => t.id !== ownShare.id) });
-      sync((db, uid) => deleteTransactionsFirestore(db, uid, [ownShare.id], []));
-    }
-
-    notify({
-      tone: "success",
-      text: `"${expense.title}" saiu do grupo${ownShare ? " e das suas saídas" : ""}.`,
-      action: {
-        label: "Desfazer",
-        run: () => {
-          const current = dataRef.current.groups.find((g) => g.id === groupId);
-          if (!current) return;
-          saveGroup({ ...current, expenses: [expense, ...current.expenses] });
-          if (!ownShare) return;
-          apply({ transactions: upsertById(dataRef.current.transactions, [ownShare]) });
-          sync((db, uid) => upsertTransactionFirestore(db, uid, ownShare));
-        },
-      },
-    });
-  };
+  const groupActions = useGroupActions({ dataRef, userRef, apply, sync, notify });
 
   const importFullBackup = async (snapshot: FinanceStateSnapshot) => {
     const { db } = getFirebaseServices();
     if (user && db) {
-      await restoreBackupFirestore(db, user.uid, snapshot);
+      await restoreBackupFirestore(db, user.uid, accountName(user), snapshot);
       await load(user, { silent: true });
     } else {
       apply(snapshot);
@@ -446,10 +435,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         deleteTransaction,
         saveCategory,
         removeCategory,
-        saveGroup,
-        removeGroup,
-        addGroupExpense,
-        removeGroupExpense,
+        ...groupActions,
         importFullBackup,
         resetDemoData: () => apply(buildInitialSeedData()),
         startEmpty: () => apply({ ...EMPTY, categories: STARTER_CATEGORIES }),

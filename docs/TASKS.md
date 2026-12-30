@@ -6,20 +6,23 @@
 
 ### 1. Corrigir antes de publicar
 
+- [ ] **Gemini (dono):** chave nova no `.env.local` (a atual foi recusada, `API_KEY_INVALID`) e teto de gasto na conta do
+      Google AI, porque a cota é por pessoa e não há limite somando todas
+- [ ] **Hospedagem (dono):** importar o repositório na Vercel e cadastrar as variáveis do `.env.local`
+- [ ] **Login (dono):** autorizar o endereço final do site no Firebase
+- [ ] **Privacidade (dono):** nome do responsável e e-mail de contato, para escrever a política
 - [ ] Conferir login, gravação e e-mail de confirmação com contas reais no `euquepago-8a9a8`
 - [ ] Ligar o Facebook: app na Meta, provedor no console e `NEXT_PUBLIC_FACEBOOK_LOGIN=1`
 - [ ] Meta for Developers: criar o app do Facebook Login. A Meta exige política de privacidade pública
       (falta o texto, do dono) e endereço de exclusão de dados: usar `/exclusao-de-dados`
-- [ ] Teto de gasto na conta do Google AI: a cota é por pessoa, não há limite somando todas
-- [ ] Trocar a `GEMINI_API_KEY`: a atual foi recusada pelo Google (`API_KEY_INVALID`)
 - [ ] Conferir o leitor com notas reais e a chave do Gemini (até aqui a resposta foi simulada).
 - [ ] `npm audit`: 6 avisos (5 altos) em Next 15 e Firebase 11; a correção pede versão maior dos dois.
 
 ### 2. Diferenças entre o produto e o código
 
-- [ ] Convite de participante com conta: a exclusão de conta terá de tirar a pessoa dos grupos dos outros; precisa de rota no servidor, e de tirar `isCurrentUser` e
-      `importedToPersonal` do documento do grupo, que hoje valem para quem criou
-- [ ] Para que serve o e-mail do participante (contato, resumo ou convite). Hoje é só contato.
+- [ ] Avisar por e-mail quem foi posto em um grupo (hoje o grupo só aparece quando a pessoa entra)
+- [ ] Ver o comprovante: hoje a imagem não é guardada; guardar pede Storage (plano pago) e prazo para apagar
+- [ ] Cota do leitor: ignorar pontos no endereço do Gmail, em `receiptKey()` e `receiptQuotaKey.ts`
 - [ ] Levar os dados do aparelho para a nuvem no primeiro login
 - [ ] Dividir gasto do grupo por porcentagem
 
@@ -33,6 +36,8 @@
 
 ## Concluído
 
+- [x] Racha compartilhado: quem é posto pelo e-mail vê o grupo em tempo real; fechar o racha; comprovante lido pelo Gemini,
+      pago ou pendente, com confirmação de quem recebe (2026-12-29); rules publicadas
 - [x] Início simples: a nota do mês (entradas, saídas, sobra) e dois botões em forma de nota, Eu que pago e É pra rachar, cada um com lançamento
       rápido; o formulário completo recebe o que já foi digitado (2026-12-29)
 - [x] Limite de leituras por e-mail confirmado ou Facebook: excluir a conta e criar outra não zera o dia;

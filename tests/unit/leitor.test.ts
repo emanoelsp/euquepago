@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { POST as lerComprovante } from "@/app/api/ocr/payment/route";
 import { POST } from "@/app/api/ocr/receipt/route";
 
 const { gerar, ErroDaApi } = vi.hoisted(() => ({
@@ -77,4 +78,17 @@ it("chave do Gemini recusada não culpa a foto", async () => {
   const res = await enviar(TOKEN);
   expect(res.status).toBe(503);
   expect((await res.json()).error).toMatch(/não da sua foto/);
+});
+
+it("comprovante: devolve centavos e código limpos, e o que não entendeu vem vazio", async () => {
+  firestore.mockResolvedValue(new Response("{}", { status: 200 }));
+  gerar.mockResolvedValue({ text: JSON.stringify({ isPayment: true, isCompleted: "sim", amountBRL: 30.1, dateISO: "ontem", recipientName: " Ana ", transactionId: "e 12 a", confidence: 0.9 }) });
+  const res = await lerComprovante(
+    new NextRequest("http://local/api/ocr/payment", {
+      method: "POST", headers: { authorization: `Bearer ${TOKEN}` }, body: JSON.stringify({ imageBase64: "abc", mimeType: "image/jpeg" }),
+    })
+  );
+  expect(await res.json()).toEqual({
+    isPayment: true, isCompleted: false, amountCents: 3010, dateISO: "", recipientName: "Ana", recipientKey: "", transactionId: "E12A", confidence: 0.9,
+  });
 });

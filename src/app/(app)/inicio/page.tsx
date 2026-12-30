@@ -61,7 +61,7 @@ export default function InicioPage() {
             title="É pra rachar"
             detail={splitDetail}
             torn
-            onClick={() => setOpen(groups.length === 0 ? { kind: "new-group" } : { kind: "split" })}
+            onClick={() => setOpen(groups.every((g) => g.plan) ? { kind: "new-group" } : { kind: "split" })}
           />
         </div>
       </div>

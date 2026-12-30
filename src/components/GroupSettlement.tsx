@@ -1,16 +1,15 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { ArrowRight, Check, Copy, Send } from "lucide-react";
+import { Check, Copy, Send } from "lucide-react";
+import { TransferList } from "@/components/groups/TransferList";
 import { useFinance } from "@/context/FinanceContext";
 import { buildChargeMessage, buildGroupSummary, type GroupSettlementSummary } from "@/lib/finance/splitwise";
-import { formatBRL } from "@/lib/utils";
 import type { SettlementTransfer, SplitGroup } from "@/types/finance";
 
 interface Props {
   group: SplitGroup;
   settlement: GroupSettlementSummary;
-  onSettle: (transfer: SettlementTransfer) => void;
 }
 
 /** Sem número: o WhatsApp abre a lista de contatos com o texto pronto, então ninguém precisa ter o app. */
@@ -19,10 +18,9 @@ function openWhatsApp(text: string) {
 }
 
 /** Monte com `key={group.id}`: os campos começam com os dados do grupo aberto. */
-export function GroupSettlement({ group, settlement, onSettle }: Props) {
-  const { user, saveGroup, notify } = useFinance();
+export function GroupSettlement({ group, settlement }: Props) {
+  const { user, saveMyGroupProfile, notify } = useFinance();
   const me = group.members.find((m) => m.isCurrentUser);
-  const names = new Map(group.members.map((m) => [m.id, m.name]));
   const [myName, setMyName] = useState(me?.shareName ?? user?.displayName ?? "");
   const [myPix, setMyPix] = useState(me?.pixKey ?? "");
   const [missingName, setMissingName] = useState(false);
@@ -40,12 +38,11 @@ export function GroupSettlement({ group, settlement, onSettle }: Props) {
       return null;
     }
     if (shareName === me.shareName && pixKey === me.pixKey) return group;
-    const updated = {
+    saveMyGroupProfile(group.id, { shareName, pixKey });
+    return {
       ...group,
       members: group.members.map((m) => (m.id === me.id ? { ...m, shareName, pixKey } : m)),
     };
-    saveGroup(updated);
-    return updated;
   };
 
   const sendSummary = () => {
@@ -74,41 +71,7 @@ export function GroupSettlement({ group, settlement, onSettle }: Props) {
     <>
       <section className="space-y-2">
         <h3 className="font-semibold">Para acertar</h3>
-        {settlement.transfers.length === 0 ? (
-          <p className="rounded-xl bg-inflow-tint p-3 text-sm text-inflow">Tudo acertado. Ninguém deve nada.</p>
-        ) : (
-          <ul className="space-y-2">
-            {settlement.transfers.map((t) => (
-              <li key={`${t.fromMemberId}-${t.toMemberId}`} className="rounded-xl bg-surface px-3 pb-1 pt-3 text-sm">
-                <div className="flex items-center justify-between gap-2 font-bold">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate text-outflow">{names.get(t.fromMemberId)}</span>
-                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted" aria-label="paga para" />
-                    <span className="truncate text-inflow">{names.get(t.toMemberId)}</span>
-                  </span>
-                  <span className="shrink-0">{formatBRL(t.amountCents)}</span>
-                </div>
-                <div className="flex flex-wrap gap-x-4">
-                  {t.fromMemberId !== me?.id && (
-                    <button
-                      onClick={() => sendCharge(t)}
-                      aria-label={`Cobrar ${names.get(t.fromMemberId)} no WhatsApp`}
-                      className="flex min-h-11 items-center gap-1.5 font-semibold text-brand underline-offset-4 hover:underline"
-                    >
-                      <Send className="h-3.5 w-3.5" /> Cobrar no WhatsApp
-                    </button>
-                  )}
-                  <button
-                    onClick={() => onSettle(t)}
-                    className="min-h-11 font-semibold text-muted underline-offset-4 hover:text-ink hover:underline"
-                  >
-                    Marcar como pago
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
+        <TransferList group={group} onCharge={sendCharge} />
       </section>
 
       <section className="space-y-3 border-t border-line pt-4">

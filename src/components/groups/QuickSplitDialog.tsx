@@ -22,7 +22,8 @@ interface Props {
 
 /** Conta de hoje, paga pela pessoa e dividida por igual. O resto fica no formulário completo. */
 export function QuickSplitDialog({ initialGroupId, onClose, onNewGroup, onMore }: Props) {
-  const { groups, categories } = useFinance();
+  const { groups: allGroups, categories } = useFinance();
+  const groups = allGroups.filter((g) => !g.plan);
   const splitExpense = useSplitExpense();
   const [groupId, setGroupId] = useState(initialGroupId ?? groups[0]?.id ?? "");
   const [amountText, setAmountText] = useState("");

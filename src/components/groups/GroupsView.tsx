@@ -12,9 +12,10 @@ import { NewGroupDialog } from "@/components/groups/NewGroupDialog";
 import { Avatar } from "@/components/ui/Avatar";
 import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
+import { groupTransfers } from "@/lib/finance/settlement";
 import { computeGroupSettlement, computeMyPosition, unlaunchedShareCents } from "@/lib/finance/splitwise";
-import { cn, formatBRL, generateId, getTodayISO } from "@/lib/utils";
-import type { SettlementTransfer, SplitGroup } from "@/types/finance";
+import { cn, formatBRL, getTodayISO } from "@/lib/utils";
+import type { SplitGroup } from "@/types/finance";
 
 type Tab = "expenses" | "balances" | "people";
 
@@ -84,8 +85,8 @@ export function GroupsView({ initialGroupId }: { initialGroupId?: string }) {
 }
 
 function GroupDetail({ group }: { group: SplitGroup }) {
-  const { transactions, saveGroup, addVariableTransaction, notify } = useFinance();
-  const [tab, setTab] = useState<Tab>("expenses");
+  const { user, transactions, closeGroup, reopenGroup, addVariableTransaction, notify } = useFinance();
+  const [tab, setTab] = useState<Tab>(group.plan ? "balances" : "expenses");
   const [adding, setAdding] = useState(false);
 
   const settlement = computeGroupSettlement(group.members, group.expenses, group.payments);
@@ -95,13 +96,13 @@ function GroupDetail({ group }: { group: SplitGroup }) {
   const mine = settlement.transfers.filter((t) => t.fromMemberId === me?.id || t.toMemberId === me?.id);
   const toLaunchCents = unlaunchedShareCents(group, transactions);
 
-  const settle = (transfer: SettlementTransfer) => {
-    const payment = { id: generateId("pay"), dateISO: getTodayISO(), ...transfer };
-    saveGroup({ ...group, payments: [payment, ...(group.payments ?? [])] });
-    notify({
-      tone: "success",
-      text: `Pagamento de ${names.get(transfer.fromMemberId)} para ${names.get(transfer.toMemberId)} registrado.`,
-    });
+  const isOwner = !group.ownerUid || group.ownerUid === user?.uid;
+  const unpaid = group.plan ? groupTransfers(group).filter((t) => !t.payment || t.payment.status === "pending").length : 0;
+
+  const close = () => {
+    if (!window.confirm(`Fechar o racha ${group.name}? Ninguém lança mais gastos, e cada um vê quanto pagar e a quem.`)) return;
+    closeGroup(group.id);
+    setTab("balances");
   };
 
   const launchMyShare = () => {
@@ -126,6 +127,12 @@ function GroupDetail({ group }: { group: SplitGroup }) {
             <h2 id="group-title" className="truncate text-lg font-semibold">
               {group.name}
             </h2>
+            {!isOwner && <p className="text-sm text-white/80">Criado por {names.get(group.ownerMemberId ?? "") ?? "outra pessoa"}</p>}
+            {group.plan && (
+              <p className="mt-2 text-sm font-semibold text-paper">
+                {unpaid === 0 ? "Racha quitado" : `Racha fechado, ${unpaid === 1 ? "falta 1 pagamento" : `faltam ${unpaid} pagamentos`}`}
+              </p>
+            )}
             <p className="mt-4 text-white/80">{netCents > 0 ? "Te devem" : netCents < 0 ? "Você deve" : "Suas contas"}</p>
             <p className="display mt-1 text-6xl text-paper sm:text-8xl">
               {netCents === 0 ? "Em dia" : formatBRL(Math.abs(netCents))}
@@ -153,15 +160,30 @@ function GroupDetail({ group }: { group: SplitGroup }) {
           </ul>
         )}
         <div className="mt-6 grid grid-cols-2 gap-2 sm:flex">
-          <button onClick={() => setAdding(true)} className="on-color btn col-span-2 bg-paper text-ink hover:bg-white">
-            <Plus className="h-4 w-4" /> Novo gasto
-          </button>
-          <Link href={`/scanner?grupo=${group.id}`} className="on-color btn border border-white/40 hover:bg-ink-soft">
-            <ScanLine className="h-4 w-4" /> Ler nota
-          </Link>
-          <button onClick={() => setTab("balances")} className="on-color btn border border-white/40 hover:bg-ink-soft">
-            <HandCoins className="h-4 w-4" /> Acertar
-          </button>
+          {group.plan ? (
+            <>
+              <button onClick={() => setTab("balances")} className="on-color btn col-span-2 bg-paper text-ink hover:bg-white">
+                <HandCoins className="h-4 w-4" /> Ver pagamentos
+              </button>
+              {isOwner && (
+                <button onClick={() => reopenGroup(group.id)} className="on-color btn col-span-2 border border-white/40 hover:bg-ink-soft">
+                  Reabrir racha
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button onClick={() => setAdding(true)} className="on-color btn col-span-2 bg-paper text-ink hover:bg-white">
+                <Plus className="h-4 w-4" /> Novo gasto
+              </button>
+              <Link href={`/scanner?grupo=${group.id}`} className="on-color btn border border-white/40 hover:bg-ink-soft">
+                <ScanLine className="h-4 w-4" /> Ler nota
+              </Link>
+              <button onClick={() => setTab("balances")} className="on-color btn border border-white/40 hover:bg-ink-soft">
+                <HandCoins className="h-4 w-4" /> Acertar
+              </button>
+            </>
+          )}
         </div>
       </section>
 
@@ -190,17 +212,30 @@ function GroupDetail({ group }: { group: SplitGroup }) {
               </button>
             </div>
           )}
-          <GroupActivity
-            group={group}
-            onDeletePayment={(id) => saveGroup({ ...group, payments: group.payments?.filter((p) => p.id !== id) })}
-          />
+          <GroupActivity group={group} />
         </>
       )}
 
       {tab === "balances" && (
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="card space-y-4">
-            <GroupSettlement group={group} settlement={settlement} onSettle={settle} />
+            {!group.plan && settlement.transfers.length > 0 && (
+              <div className="rounded-xl bg-brand-tint px-4 py-3 text-sm">
+                <p>
+                  {isOwner
+                    ? user
+                      ? "Acabaram os gastos? Feche o racha para cada um enviar o comprovante do que deve."
+                      : "Acabaram os gastos? Feche o racha e marque cada pagamento quando ele cair."
+                    : `Quando ${names.get(group.ownerMemberId ?? "") ?? "quem criou"} fechar o racha, você envia aqui o comprovante do que deve.`}
+                </p>
+                {isOwner && (
+                  <button onClick={close} className="btn-primary mt-3">
+                    Fechar racha
+                  </button>
+                )}
+              </div>
+            )}
+            <GroupSettlement group={group} settlement={settlement} />
           </div>
           <section className="card">
             <h2 className="card-title">Saldo de cada um</h2>

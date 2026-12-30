@@ -36,6 +36,9 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 - Limite do leitor (30 por dia) fica em `firestore.rules`, na coleção `receiptUsage`, por código do e-mail confirmado (ou do
   Facebook), nunca por `uid`. O código é calculado em `receiptKey()` e em `receiptQuotaKey.ts`: mude os dois juntos.
   `delete` só vale para dia encerrado.
+- Grupo é um documento só, em tempo real: grave gasto e pagamento um por vez, por `groupStore.ts`, nunca o grupo inteiro
+  (apagaria o que outra pessoa lançou). Acesso é pelo e-mail confirmado. Spec: `docs/specs/racha-compartilhado.md`.
+- Comprovante: o Gemini só lê; quem decide é `paymentReceiptProblems`. A imagem não é guardada, e quem recebe pode contestar.
 - Campo novo em lançamento, fixo, categoria ou grupo entra também nas `firestore.rules`: campo desconhecido é recusado.
 - Coleção nova com dado da pessoa entra também em `deleteAccountDataFirestore`; mudou, atualize `/exclusao-de-dados`.
 - Fixo sem prazo fica lançado até dezembro do ano seguinte e avança ao abrir o app (`extendContinuous`);
