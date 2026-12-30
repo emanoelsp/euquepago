@@ -40,6 +40,11 @@ export function parseBRLInputToCents(raw: string | number): number {
   return Math.round(parsed * 100);
 }
 
+/** Centavos no formato em que a pessoa digita; vazio se não há valor. */
+export function formatAmountInput(cents?: number): string {
+  return cents ? (cents / 100).toFixed(2).replace(".", ",") : "";
+}
+
 export function getTodayISO(): string {
   const now = new Date();
   const y = now.getFullYear();

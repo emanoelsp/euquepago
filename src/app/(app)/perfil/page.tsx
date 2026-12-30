@@ -13,7 +13,7 @@ const PROVIDERS: Record<string, string> = {
 };
 
 export default function PerfilPage() {
-  const { user, firebaseConfigured, identityConfirmed, logout, categories, recurrences, transactions, groups } = useFinance();
+  const { user, firebaseConfigured, identityConfirmed, logout, categories, recurrences, transactions, groups, cards } = useFinance();
 
   if (!user) {
     return (
@@ -60,7 +60,7 @@ export default function PerfilPage() {
           Sair
         </button>
       </section>
-      <DeleteAccount onDownloadCopy={() => downloadBackup({ categories, recurrences, transactions, groups })} />
+      <DeleteAccount onDownloadCopy={() => downloadBackup({ categories, recurrences, transactions, groups, cards })} />
     </div>
   );
 }

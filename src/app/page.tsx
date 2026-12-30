@@ -7,10 +7,7 @@ import { APP_NAME, APP_SLOGAN } from "@/lib/brand";
 import { buildChargeMessage } from "@/lib/finance/splitwise";
 import {
   BALANCE_CENTS,
-  BY_CATEGORY,
-  EXPENSE_BY_MONTH,
   EXPENSE_CENTS,
-  FIXED_CENTS,
   GROUP,
   LIMITS,
   MONTH,
@@ -28,7 +25,6 @@ const SECTIONS = [
   { id: "grupos", label: "Gastos em grupo" },
   { id: "notas", label: "Leitura de nota" },
   { id: "limites", label: "Limites" },
-  { id: "relatorios", label: "Relatórios" },
 ];
 
 const WRAP = "mx-auto max-w-7xl px-5 sm:px-8";
@@ -44,7 +40,6 @@ export default function LandingPage() {
         <Groups />
         <ReceiptReading />
         <Limits />
-        <Reports />
       </main>
       <Closing />
     </div>
@@ -119,14 +114,11 @@ function Actions({ className }: { className?: string }) {
 function ReceiptReading() {
   return (
     <section id="notas" className="bg-surface">
-      <div className={cn(WRAP, "grid items-center gap-12 py-24 lg:grid-cols-2 lg:py-32")}>
+      <div className={cn(WRAP, "grid items-center grid-cols-1 gap-8 py-16 lg:grid-cols-2 lg:py-28")}>
       <div>
         <h2 className={TITLE}>Fotografou, lançou.</h2>
         <p className={LEAD}>
-          Aponte a câmera pra nota. O app lê o valor e a data, e você só diz se foi entrada ou saída.
-        </p>
-        <p className="mt-4 max-w-[46ch] text-pretty text-muted">
-          Foto tremida ou nota apagada? Ele deixa o campo em branco pra você preencher, em vez de chutar um número.
+          Aponte a câmera pra nota. O app lê o valor e a data. Se a foto não deixa ler, ele pergunta em vez de chutar.
         </p>
       </div>
 
@@ -187,7 +179,7 @@ function PersonalSpending() {
   ];
   return (
     <section id="gastos" className="bg-surface">
-      <div className={cn(WRAP, "pb-24 pt-40 lg:pb-32 lg:pt-48")}>
+      <div className={cn(WRAP, "pb-16 pt-36 lg:pb-28 lg:pt-48")}>
         <dl className="space-y-2">
           {rows.map((row) => (
             <div key={row.label} className={cn("flex flex-wrap items-baseline justify-between gap-x-6", row.className)}>
@@ -197,27 +189,9 @@ function PersonalSpending() {
           ))}
         </dl>
 
-        <div className="mt-16 grid gap-12 lg:grid-cols-2">
-          <div>
-            <h2 className={TITLE}>Seu mês em três linhas.</h2>
-            <p className={LEAD}>
-              Conta fixa você lança uma vez só. Ela se repete todo mês, ou pelo número de meses que você escolher.
-            </p>
-          </div>
-          <div className="self-end">
-            <ul className="divide-y divide-line text-lg">
-              {MONTH.fixed.map((item) => (
-                <li key={item.label} className="flex justify-between py-3">
-                  <span>{item.label}</span>
-                  <span className="font-semibold">{formatBRL(item.cents)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="flex justify-between border-t-2 border-ink pt-3 text-lg font-bold">
-              <span>Fixas do mês</span>
-              <span>{formatBRL(FIXED_CENTS)}</span>
-            </p>
-          </div>
+        <div className="mt-12 grid gap-x-12 lg:grid-cols-2 lg:items-end">
+          <h2 className={TITLE}>Seu mês em três linhas.</h2>
+          <p className={LEAD}>Conta fixa você lança uma vez, e ela volta todo mês. Compra no cartão cai na fatura certa.</p>
         </div>
       </div>
     </section>
@@ -227,16 +201,15 @@ function PersonalSpending() {
 function Limits() {
   return (
     <section id="limites" className="bg-paper">
-      <div className={cn(WRAP, "py-24 lg:py-32")}>
+      <div className={cn(WRAP, "py-16 lg:py-28")}>
         <div className="grid gap-x-12 lg:grid-cols-2 lg:items-end">
           <h2 className={TITLE}>Põe limite nesse delivery.</h2>
           <p className={LEAD}>
-            Escolha quanto cada categoria pode gastar no mês. O app mostra quanto ainda cabe e avisa na tela quando
-            passou.
+            Escolha quanto cada categoria pode gastar no mês e veja quanto ainda cabe.
           </p>
         </div>
-        <ul className="mt-14 space-y-9">
-          {LIMITS.map(({ label, spentCents, limitCents }) => {
+        <ul className="mt-10 space-y-7">
+          {LIMITS.slice(1).map(({ label, spentCents, limitCents }) => {
             const left = limitCents - spentCents;
             return (
               <li key={label}>
@@ -267,13 +240,13 @@ function Limits() {
 function Groups() {
   const nameOf = new Map(GROUP.members.map((m) => [m.id, m.name]));
   return (
-    <section id="grupos" className={cn(WRAP, "grid gap-14 py-24 lg:grid-cols-[1.2fr_1fr] lg:py-32")}>
+    <section id="grupos" className={cn(WRAP, "grid grid-cols-1 gap-10 py-16 lg:grid-cols-[1.2fr_1fr] lg:py-28")}>
       <div>
         <h2 className={TITLE}>Rache a conta, não a amizade.</h2>
         <p className={LEAD}>
           Anote quem pagou o quê. O app faz a divisão e mostra quem deve pra quem, com o menor número de Pix possível.
         </p>
-        <ul className="mt-10 divide-y divide-line border-y border-line text-lg">
+        <ul className="mt-8 divide-y divide-line border-y border-line text-lg">
           {SETTLEMENT.transfers.map((transfer) => (
             <li key={transfer.fromMemberId} className="flex items-baseline justify-between gap-4 py-4">
               <span>
@@ -286,7 +259,7 @@ function Groups() {
       </div>
       <div className="self-end">
         <p className="mb-5 max-w-[40ch] text-pretty text-lg">
-          Tem gente no grupo que não usa o app? A cobrança vai pronta pelo WhatsApp, com valor e chave Pix.
+          Tem gente no grupo que não usa o app? A cobrança vai pronta pelo WhatsApp, com o Pix copia e cola já no valor.
         </p>
         <div className="rounded-2xl bg-inflow-tint p-5 sm:p-8">
           <p className="ml-auto max-w-sm whitespace-pre-line break-words rounded-2xl rounded-tr-sm bg-white p-4 text-[0.95rem] leading-relaxed">
@@ -307,69 +280,10 @@ function WhatsAppText({ text }: { text: string }) {
   });
 }
 
-function Reports() {
-  const highest = Math.max(...EXPENSE_BY_MONTH.map((m) => m.cents));
-  return (
-    <section id="relatorios" className="bg-ink text-white">
-      <div className={cn(WRAP, "py-24 lg:py-32")}>
-        <h2 className={TITLE}>Cadê meu dinheiro? Tá aqui.</h2>
-        <p className={LEAD}>
-          Veja por mês, por período ou pelo ano inteiro: quanto saiu, em que categoria e se você está gastando mais do
-          que antes.
-        </p>
-        <div className="mt-14 grid gap-14 lg:grid-cols-[1.3fr_1fr]">
-          <figure>
-            <figcaption className="mb-6 font-semibold">Saídas por mês</figcaption>
-            <ol className="flex h-72 items-end gap-2 sm:gap-4">
-              {EXPENSE_BY_MONTH.map(({ label, cents }, i) => {
-                const isCurrent = i === EXPENSE_BY_MONTH.length - 1;
-                return (
-                  <li key={label} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                    <span className={cn("text-xs sm:text-sm", isCurrent ? "font-bold text-paper" : "text-white/80")}>
-                      {(cents / 100).toLocaleString("pt-BR")}
-                    </span>
-                    <div
-                      className={cn("w-full rounded-t", isCurrent ? "bg-paper" : "bg-white/30")}
-                      style={{ height: `${(cents / highest) * 78}%` }}
-                      aria-hidden="true"
-                    />
-                    <span className="text-sm">{label}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </figure>
-          <figure>
-            <figcaption className="mb-6 font-semibold">Pra onde foi em dezembro</figcaption>
-            <ol className="space-y-4">
-              {BY_CATEGORY.map(({ label, cents }) => (
-                <li key={label}>
-                  <div className="flex justify-between gap-4">
-                    <span>{label}</span>
-                    <span className="font-semibold">{formatBRL(cents)}</span>
-                  </div>
-                  <div
-                    className={cn("mt-1.5 h-2 rounded-r", label === "Lazer" ? "bg-paper" : "bg-white/30")}
-                    style={{ width: `${(cents / BY_CATEGORY[0].cents) * 100}%` }}
-                    aria-hidden="true"
-                  />
-                </li>
-              ))}
-            </ol>
-            <p className="mt-6 text-pretty text-white/80">
-              Em amarelo, o Lazer: é aquela nota do {RECEIPT.merchant}, já no lugar certo.
-            </p>
-          </figure>
-        </div>
-      </div>
-    </section>
-  );
-}
-
 function Closing() {
   return (
     <footer className="bg-brand text-white">
-      <div className={cn(WRAP, "py-24 lg:py-32")}>
+      <div className={cn(WRAP, "py-16 lg:py-28")}>
         <h2 className="display text-[16vw] sm:text-[clamp(3.5rem,11vw,9rem)]">
           <SloganLines />
         </h2>

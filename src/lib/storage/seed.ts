@@ -1,7 +1,7 @@
 import { buildFixedSeries } from "@/lib/finance/recurrence";
 import { splitEquallyCents } from "@/lib/finance/splitwise";
 import { getCurrentMonthKey, getTodayISO, shiftMonthKey } from "@/lib/utils";
-import type { Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
+import type { Card, Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
 
 export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_salario", name: "Renda / Salário", type: "income", color: "#10b981" },
@@ -25,6 +25,7 @@ export function buildInitialSeedData(): {
   recurrences: RecurrenceRule[];
   transactions: Transaction[];
   groups: SplitGroup[];
+  cards: Card[];
 } {
   const monthKey = getCurrentMonthKey();
   // Cinco meses para trás, para os gráficos terem o que mostrar.
@@ -36,7 +37,6 @@ export function buildInitialSeedData(): {
   const fixedSpecs = [
     { type: "income" as const, title: "Salário", amountCents: 520000, categoryId: "cat_salario", day: "05", months: null, status: "paid" as const },
     { type: "expense" as const, title: "Aluguel", amountCents: 145000, categoryId: "cat_moradia", day: "08", months: null, status: "paid" as const },
-    { type: "expense" as const, title: "Cartão de crédito", amountCents: 62000, categoryId: "cat_cartoes", day: "10", months: 12, status: "paid" as const },
     { type: "expense" as const, title: "Curso de inglês", amountCents: 28000, categoryId: "cat_educacao", day: "15", months: 12, status: "paid" as const },
     { type: "expense" as const, title: "Conta de luz", amountCents: 18000, categoryId: "cat_moradia", day: "18", months: null, status: "pending" as const },
     { type: "expense" as const, title: "Internet", amountCents: 11000, categoryId: "cat_moradia", day: "28", months: null, status: "pending" as const },
@@ -128,6 +128,35 @@ export function buildInitialSeedData(): {
     });
   }
 
+  // Fatura do cartão: uma compra parcelada e o resto do mês.
+  const card: Card = { id: "card_seed", name: "Cartão roxo", closingDay: 3, dueDay: 10, createdAtISO: nowISO };
+  for (let index = 1; index <= 12; index++) {
+    const month = shiftMonthKey(pastMonths[0], index - 1);
+    const shared = {
+      type: "expense" as const,
+      nature: "variable" as const,
+      amountCents: 31000,
+      dateISO: `${month}-10`,
+      competenceMonth: month,
+      status: month <= monthKey ? ("paid" as const) : ("pending" as const),
+      categoryId: "cat_cartoes",
+      cardId: card.id,
+      createdAtISO: nowISO,
+    };
+    transactions.push({
+      ...shared,
+      id: `tx_seed_geladeira_${index}`,
+      title: "Geladeira",
+      purchaseDateISO: `${shiftMonthKey(pastMonths[0], -1)}-20`,
+      recurrenceId: "compra_seed_geladeira",
+      installmentIndex: index,
+      totalInstallments: 12,
+    });
+    if (month <= monthKey) {
+      transactions.push({ ...shared, id: `tx_seed_farmacia_${index}`, title: "Farmácia e mercado", purchaseDateISO: `${shiftMonthKey(month, -1)}-18` });
+    }
+  }
+
   // Exemplo de grupo estilo Splitwise
   const m1 = "mem_eu";
   const m2 = "mem_convidado1";
@@ -182,5 +211,6 @@ export function buildInitialSeedData(): {
     recurrences,
     transactions,
     groups: [sampleGroup],
+    cards: [card],
   };
 }

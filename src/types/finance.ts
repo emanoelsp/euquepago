@@ -25,6 +25,9 @@ export interface Transaction {
   installmentIndex?: number;
   totalInstallments?: number | null; // null = contínuo
   receiptImagePreview?: string;
+  /** Compra no cartão: `dateISO` é o vencimento da fatura, e a data da compra fica à parte. */
+  cardId?: string;
+  purchaseDateISO?: string;
   groupExpenseRef?: {
     groupId: string;
     groupName: string;
@@ -44,6 +47,15 @@ export interface RecurrenceRule {
   active: boolean;
   /** Última parcela já gerada de um fixo contínuo; impede recriar mês que a pessoa excluiu. */
   generatedThrough?: number;
+  createdAtISO: string;
+}
+
+export interface Card {
+  id: string;
+  name: string;
+  /** Dias do mês, de 1 a 31; mês mais curto usa o último dia. */
+  closingDay: number;
+  dueDay: number;
   createdAtISO: string;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { Fragment, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,8 +11,8 @@ import {
   HardDrive,
   Home,
   LogOut,
+  Plus,
   RefreshCw,
-  ScanLine,
   Settings,
   Users,
   Wallet,
@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { SignInButton } from "@/components/SignIn";
 import { useFinance } from "@/context/FinanceContext";
+import { QuickEntryProvider, useQuickEntry } from "@/context/QuickEntryContext";
 import { APP_NAME, APP_SLOGAN } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 
@@ -28,30 +29,20 @@ interface NavItem {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** Telas dentro da seção; o nome da seção abre o painel dela. */
+  /** Telas dentro da seção; o nome da seção abre a primeira. */
   children?: { href: string; label: string }[];
 }
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/inicio", label: "Início", icon: Home },
-  // Fora das seções: a nota pode ir para qualquer uma das duas.
-  { href: "/scanner", label: "Ler nota", icon: ScanLine },
   {
     href: "/eu-que-pago",
     label: "Eu que pago",
     icon: Wallet,
     children: [{ href: "/lancamentos", label: "Lançamentos" }],
   },
-  { href: "/e-pra-rachar", label: "É pra Rachar", icon: Users, children: [{ href: "/grupos", label: "Grupos" }] },
-  {
-    href: "/relatorios",
-    label: "Relatórios",
-    icon: BarChart3,
-    children: [
-      { href: "/relatorios/categorias", label: "Por categoria" },
-      { href: "/relatorios/comparativo", label: "Comparativo" },
-    ],
-  },
+  { href: "/e-pra-rachar", label: "É pra Rachar", icon: Users },
+  { href: "/relatorios", label: "Relatórios", icon: BarChart3 },
 ];
 const ACCOUNT_ITEMS: NavItem[] = [
   { href: "/perfil", label: "Perfil", icon: CircleUser },
@@ -79,13 +70,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </>
     );
   }
+  const canLaunch = status === "ready";
 
   return (
+    <QuickEntryProvider>
     <div className="flex min-h-dvh flex-col md:flex-row">
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col bg-brand p-4 text-white md:flex">
         <Brand />
         <p className="mt-2 px-1 text-sm text-white/90">{APP_SLOGAN}</p>
-        <nav aria-label="Principal" className="-mx-1 mt-5 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 py-1">
+        <LaunchButton disabled={!canLaunch} className="on-color btn mt-5 min-h-12 bg-white text-base text-ink hover:bg-paper">
+          <Plus className="h-5 w-5" /> Lançar
+        </LaunchButton>
+        <nav aria-label="Principal" className="-mx-1 mt-3 min-h-0 flex-1 space-y-1 overflow-y-auto px-1 py-1">
           {NAV_ITEMS.map((item) => (
             <div key={item.href}>
               <SideLink {...item} isCurrent={pathname === item.href} />
@@ -133,7 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="min-w-0 flex-1 pb-28 md:pb-10">
         {section?.children && (
           <nav aria-label={section.label} className="flex gap-1 overflow-x-auto border-b border-line bg-white px-3 md:hidden">
-            {[{ href: section.href, label: "Painel" }, ...section.children].map(({ href, label }) => (
+            {[{ href: section.href, label: "O mês" }, ...section.children].map(({ href, label }) => (
               <Link
                 key={href}
                 href={href}
@@ -161,9 +157,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Principal"
         className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+        {NAV_ITEMS.map(({ href, label, icon: Icon }, i) => (
+          <Fragment key={href}>
+          {i === NAV_ITEMS.length / 2 && (
+            <LaunchButton
+              disabled={!canLaunch}
+              className="-mt-4 flex h-16 w-16 flex-col items-center justify-center justify-self-center rounded-full border-4 border-white bg-paper text-ink active:bg-ink active:text-white"
+            >
+              <Plus className="h-7 w-7" strokeWidth={2.5} aria-hidden="true" />
+              <span className="sr-only">Lançar</span>
+            </LaunchButton>
+          )}
           <Link
-            key={href}
             href={href}
             aria-current={pathname === href ? "page" : section?.href === href ? "true" : undefined}
             className={cn(
@@ -176,9 +181,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
             {label}
           </Link>
+          </Fragment>
         ))}
       </nav>
     </div>
+    </QuickEntryProvider>
+  );
+}
+
+function LaunchButton({ disabled, className, children }: { disabled: boolean; className: string; children: React.ReactNode }) {
+  const openEntry = useQuickEntry();
+  return (
+    <button type="button" disabled={disabled} onClick={() => openEntry()} className={className}>
+      {children}
+    </button>
   );
 }
 

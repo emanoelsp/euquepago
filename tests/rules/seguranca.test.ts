@@ -34,6 +34,7 @@ describe("dados financeiros pessoais", () => {
     ["texto enorme", { title: "x".repeat(301) }],
     ["observação enorme", { notes: "x".repeat(2001) }],
     ["campo desconhecido", { plano: "pro" }],
+    ["data da compra fora do formato", { cardId: "c1", purchaseDateISO: "05/12/2026" }],
     ["id de outro documento", { id: "outro" }],
   ])("recusa %s ao criar e ao editar", async (_caso, extra) => {
     const t9 = doc(como("ana"), "users/ana/transactions/t9");
@@ -49,6 +50,17 @@ describe("dados financeiros pessoais", () => {
   it("o dono lê e grava os próprios lançamentos", async () => {
     await assertSucceeds(getDoc(doc(como("ana"), "users/ana/transactions/t1")));
     await assertSucceeds(setDoc(doc(como("ana"), "users/ana/transactions/t2"), lancamento("t2")));
+  });
+
+  it("cartão: só da própria pessoa, só apelido e dias válidos, nunca o número", async () => {
+    const cartao = { id: "c1", name: "Roxo", closingDay: 3, dueDay: 10, createdAtISO: "2026-12-05T10:00:00Z" };
+    const c1 = doc(como("ana"), "users/ana/cards/c1");
+    await assertSucceeds(setDoc(c1, cartao));
+    for (const extra of [{ dueDay: 32 }, { closingDay: 0 }, { closingDay: "3" }, { name: "" }, { number: "4111" }, { id: "c2" }]) {
+      await assertFails(setDoc(c1, { ...cartao, ...extra }));
+    }
+    await assertFails(getDoc(doc(como("bia"), "users/ana/cards/c1")));
+    await assertFails(setDoc(doc(como("bia"), "users/ana/cards/c1"), cartao));
   });
 
   it("outra conta e quem não entrou não leem nem gravam", async () => {

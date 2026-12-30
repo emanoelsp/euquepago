@@ -35,7 +35,7 @@ export function listBills(transactions: Transaction[], monthKey: string, todayIS
   return transactions
     .filter((t) =>
       t.competenceMonth === monthKey
-        ? t.nature === "fixed" || t.status === "pending"
+        ? t.nature === "fixed" || t.status === "pending" || t.cardId !== undefined
         : isCurrentMonth && t.status === "pending" && t.competenceMonth < monthKey
     )
     .sort((a, b) =>

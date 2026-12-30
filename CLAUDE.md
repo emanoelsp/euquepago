@@ -48,5 +48,8 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 - Coleção nova com dado da pessoa entra também em `deleteAccountDataFirestore`; mudou, atualize `/exclusao-de-dados`.
 - Fixo sem prazo fica lançado até dezembro do ano seguinte e avança ao abrir o app (`extendContinuous`);
   com prazo, no máximo 60 parcelas. Mês excluído não volta: quem manda é `generatedThrough` da regra.
+- Compra no cartão vira uma saída pendente por parcela, com `dateISO` no vencimento da fatura e a data da compra em
+  `purchaseDateISO`; a fatura não é gravada, é a soma do dia (`monthBills`). Mudar o cartão não mexe em compra já lançada.
+- Pix copia e cola: chave ambígua ou CPF com dígito errado não gera código (`normalizePixKey` devolve `null`); nunca adivinhar.
 - Leitura de nota nunca inventa valor ou data: ilegível vem vazio e bloqueia o salvar em um toque.
 - O app funciona sem Firebase e sem login (modo local): toda mudança de dados precisa valer nos dois modos.

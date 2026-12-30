@@ -2,10 +2,11 @@
 
 import React, { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
+import { ReceiptAmount } from "@/components/ui/ReceiptAmount";
 import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import { withDay, type EditScope } from "@/lib/finance/recurrence";
-import { cn, formatBRL, getTodayISO, parseBRLInputToCents } from "@/lib/utils";
+import { cn, formatAmountInput, formatBRL, formatDateBR, getTodayISO, parseBRLInputToCents } from "@/lib/utils";
 import type { EntryDraft, Transaction, TransactionNature, TransactionType } from "@/types/finance";
 
 interface Props {
@@ -29,7 +30,7 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, draft,
   const [nature, setNature] = useState<TransactionNature>(transaction?.nature ?? "variable");
   const [title, setTitle] = useState(transaction?.title ?? draft?.title ?? "");
   const [amountInput, setAmountInput] = useState(
-    transaction ? (transaction.amountCents / 100).toFixed(2).replace(".", ",") : (draft?.amountText ?? "")
+    transaction ? formatAmountInput(transaction.amountCents) : (draft?.amountText ?? "")
   );
   const [dateISO, setDateISO] = useState(() => {
     if (transaction) return transaction.dateISO;
@@ -92,7 +93,7 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, draft,
   return (
     <Dialog title={isEditing ? "Editar lançamento" : "Novo lançamento"} onClose={onClose}>
       <form onSubmit={handleSubmit} className="space-y-5">
-        <Segmented
+        {!transaction?.cardId && <Segmented
           label="Tipo"
           value={type}
           onChange={changeType}
@@ -100,28 +101,9 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, draft,
             { value: "expense", label: "Saída", activeClassName: "bg-outflow" },
             { value: "income", label: "Entrada", activeClassName: "bg-inflow" },
           ]}
-        />
+        />}
 
-        <div>
-          <label htmlFor="tx-amount" className="label">
-            Valor
-          </label>
-          <div className="flex items-center gap-2 border-b-2 border-line pb-1 focus-within:border-brand">
-            <span className="text-xl font-semibold text-muted">R$</span>
-            <input
-              id="tx-amount"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              data-autofocus={isEditing ? undefined : true}
-              required
-              placeholder="0,00"
-              value={amountInput}
-              onChange={(e) => setAmountInput(e.target.value)}
-              className="w-full bg-transparent display text-5xl placeholder:text-muted/60 focus:outline-none"
-            />
-          </div>
-        </div>
+        <ReceiptAmount id="tx-amount" autoFocus={!isEditing} value={amountInput} onChange={setAmountInput} />
 
         <div>
           <label htmlFor="tx-title" className="label">
@@ -194,8 +176,13 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, draft,
           </fieldset>
         )}
 
+        {transaction?.cardId && (
+          <p className="text-sm text-muted">
+            Compra de {formatDateBR(transaction.purchaseDateISO ?? dateISO)}, na fatura que vence em {formatDateBR(dateISO)}.
+          </p>
+        )}
         <div className="grid grid-cols-2 gap-3">
-          <div className="min-w-0">
+          {!transaction?.cardId && <div className="min-w-0">
             <label htmlFor="tx-date" className="label">
               {isFixed && !isEditing ? "Primeiro vencimento" : "Data"}
             </label>
@@ -209,8 +196,8 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, draft,
               onChange={(e) => setDateISO(e.target.value)}
               className="field"
             />
-          </div>
-          <div className="min-w-0">
+          </div>}
+          <div className={cn("min-w-0", transaction?.cardId && "col-span-2")}>
             <label htmlFor="tx-category" className="label">
               Categoria
             </label>
@@ -254,8 +241,8 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, draft,
               value={scope}
               onChange={setScope}
               options={[
-                { value: "single", label: "Só este mês" },
-                { value: "future", label: "Este e os próximos" },
+                { value: "single", label: transaction?.cardId ? "Só esta parcela" : "Só este mês" },
+                { value: "future", label: transaction?.cardId ? "Esta e as próximas" : "Este e os próximos" },
               ]}
             />
           </fieldset>

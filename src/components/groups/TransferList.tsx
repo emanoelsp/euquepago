@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { ArrowRight, Check, Clock, Send } from "lucide-react";
+import { PayDialog } from "@/components/groups/PayDialog";
 import { PaymentProof } from "@/components/groups/PaymentProof";
 import { useFinance } from "@/context/FinanceContext";
 import { canConfirm, groupTransfers, type TransferStatus } from "@/lib/finance/settlement";
@@ -21,6 +22,7 @@ const CHIP = {
 /** Quem paga quem. Com o racha fechado, cada linha diz se já foi pago, e quem deve envia o comprovante. */
 export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge: (transfer: SettlementTransfer) => void }) {
   const { user, saveGroupPayment, notify } = useFinance();
+  const [paying, setPaying] = useState<TransferStatus | null>(null);
   const me = group.members.find((m) => m.isCurrentUser);
   const names = new Map(group.members.map((m) => [m.id, m.name]));
   const isMine = ({ transfer }: TransferStatus) => transfer.fromMemberId === me?.id || transfer.toMemberId === me?.id;
@@ -44,6 +46,7 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
   };
 
   return (
+    <>
     <ul className="space-y-2">
       {items.map((item) => {
         const { id, transfer: t, payment } = item;
@@ -54,7 +57,6 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
         const isChecked = state === "checked";
         const iReceive = t.toMemberId === me?.id;
         const iPay = t.fromMemberId === me?.id;
-        const receiverPix = group.members.find((m) => m.id === t.toMemberId)?.pixKey;
         return (
           <li key={id ?? `${t.fromMemberId}-${t.toMemberId}`} className="rounded-xl bg-surface p-3 text-sm">
             <div className="flex items-center justify-between gap-2 font-bold">
@@ -66,11 +68,6 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
               <span className="shrink-0">{formatBRL(t.amountCents)}</span>
             </div>
 
-            {iPay && !isPaid && !isChecked && (
-              <p className="mt-1 break-all text-muted">
-                {receiverPix ? <>Pix de {to}: <span className="select-all font-semibold text-ink">{receiverPix}</span></> : `${to} ainda não informou o Pix.`}
-              </p>
-            )}
             {group.plan && (
               <p className={`chip mt-2 ${CHIP[state].className}`}>
                 {isPaid ? <Check className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
@@ -93,9 +90,12 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
             )}
 
             <div className="mt-1 flex flex-wrap items-center gap-x-4">
-              {iPay && id && user && !isPaid && !isChecked && (
-                <div className="my-1.5 w-full">
-                  <PaymentProof group={group} item={{ ...item, id }} />
+              {iPay && !isPaid && !isChecked && (
+                <div className="my-1.5 flex w-full flex-wrap items-start gap-2">
+                  <button onClick={() => setPaying(item)} className="btn bg-paper text-ink hover:bg-ink hover:text-white">
+                    Pagar com Pix
+                  </button>
+                  {id && user && <PaymentProof group={group} item={{ ...item, id }} />}
                 </div>
               )}
               {!iPay && !isPaid && !isChecked && (
@@ -132,5 +132,7 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
         );
       })}
     </ul>
+    {paying && <PayDialog group={group} item={paying} onClose={() => setPaying(null)} />}
+    </>
   );
 }

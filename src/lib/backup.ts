@@ -1,10 +1,11 @@
-import type { Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
+import type { Card, Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
 
 export function downloadBackup(data: {
   categories: Category[];
   recurrences: RecurrenceRule[];
   transactions: Transaction[];
   groups: SplitGroup[];
+  cards: Card[];
 }) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   const a = document.createElement("a");

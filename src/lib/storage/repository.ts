@@ -13,7 +13,7 @@ import { removeFromAllGroups, restoreGroupsFirestore, type Viewer } from "@/lib/
 import { quotaDay } from "@/lib/finance/receipt";
 import { receiptQuotaKey, type IdentityClaims } from "@/lib/finance/receiptQuotaKey";
 import { buildInitialSeedData, STARTER_CATEGORIES } from "@/lib/storage/seed";
-import type { Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
+import type { Card, Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
 
 const LOCAL_STORAGE_KEY = "fluxofin_state_v1";
 
@@ -22,6 +22,7 @@ export interface FinanceStateSnapshot {
   recurrences: RecurrenceRule[];
   transactions: Transaction[];
   groups: SplitGroup[];
+  cards: Card[];
 }
 
 export function loadLocalState(): FinanceStateSnapshot {
@@ -41,6 +42,7 @@ export function loadLocalState(): FinanceStateSnapshot {
       recurrences: parsed.recurrences ?? [],
       transactions: parsed.transactions ?? [],
       groups: parsed.groups ?? [],
+      cards: parsed.cards ?? [],
     };
   } catch {
     return buildInitialSeedData();
@@ -70,10 +72,11 @@ export async function loadFirestoreState(
   db: Firestore,
   uid: string
 ): Promise<Omit<FinanceStateSnapshot, "groups"> & { fromCache: boolean }> {
-  const [catSnap, recSnap, txSnap] = await Promise.all([
+  const [catSnap, recSnap, txSnap, cardSnap] = await Promise.all([
     getDocs(collection(db, "users", uid, "categories")),
     getDocs(collection(db, "users", uid, "recurrences")),
     getDocs(collection(db, "users", uid, "transactions")),
+    getDocs(collection(db, "users", uid, "cards")),
   ]);
 
   let categories = catSnap.docs.map((d) => d.data() as Category);
@@ -91,7 +94,9 @@ export async function loadFirestoreState(
   const recurrences = recSnap.docs.map((d) => d.data() as RecurrenceRule);
   const transactions = txSnap.docs.map((d) => d.data() as Transaction);
 
-  return { categories, recurrences, transactions, fromCache: txSnap.metadata.fromCache };
+  const cards = cardSnap.docs.map((d) => d.data() as Card);
+
+  return { categories, recurrences, transactions, cards, fromCache: txSnap.metadata.fromCache };
 }
 
 export async function upsertTransactionFirestore(db: Firestore, uid: string, tx: Transaction) {
@@ -128,10 +133,10 @@ export async function restoreBackupFirestore(
   ownerName: string,
   snapshot: FinanceStateSnapshot
 ) {
-  await commitInBatches(
-    db,
-    snapshot.categories.map((cat) => (b: WriteBatch) => b.set(doc(db, "users", uid, "categories", cat.id), cat))
-  );
+  await commitInBatches(db, [
+    ...snapshot.categories.map((cat) => (b: WriteBatch) => b.set(doc(db, "users", uid, "categories", cat.id), cat)),
+    ...snapshot.cards.map((card) => (b: WriteBatch) => b.set(doc(db, "users", uid, "cards", card.id), card)),
+  ]);
   await upsertBatchTransactionsFirestore(db, uid, snapshot.transactions, snapshot.recurrences);
   await restoreGroupsFirestore(db, uid, ownerName, snapshot.groups);
 }
@@ -144,22 +149,31 @@ export async function deleteCategoryFirestore(db: Firestore, uid: string, catego
   await deleteDoc(doc(db, "users", uid, "categories", categoryId));
 }
 
+export async function upsertCardFirestore(db: Firestore, uid: string, card: Card) {
+  await setDoc(doc(db, "users", uid, "cards", card.id), card);
+}
+
+export async function deleteCardFirestore(db: Firestore, uid: string, cardId: string) {
+  await deleteDoc(doc(db, "users", uid, "cards", cardId));
+}
+
 /** Apaga tudo da pessoa. Pode ser repetida se parar no meio. O contador de leituras de hoje fica: as rules o protegem. */
 export async function deleteAccountDataFirestore(db: Firestore, viewer: Viewer, claims: IdentityClaims) {
   const { uid } = viewer;
   const quotaKey = await receiptQuotaKey(claims);
   const personal = (name: string) => getDocsFromServer(collection(db, "users", uid, name));
-  const [transactions, recurrences, categories, oldUsage, quotaDays] = await Promise.all([
+  const [transactions, recurrences, categories, cards, oldUsage, quotaDays] = await Promise.all([
     personal("transactions"),
     personal("recurrences"),
     personal("categories"),
+    personal("cards"),
     personal("usage"),
     quotaKey ? getDocsFromServer(collection(db, "receiptUsage", quotaKey, "days")) : null,
   ]);
   await removeFromAllGroups(db, viewer);
   const today = quotaDay();
   const refs = [
-    ...[transactions, recurrences, categories, oldUsage].flatMap((snap) => snap.docs),
+    ...[transactions, recurrences, categories, cards, oldUsage].flatMap((snap) => snap.docs),
     ...(quotaDays?.docs.filter((d) => d.id < today) ?? []),
   ].map((d) => d.ref);
   await commitInBatches(

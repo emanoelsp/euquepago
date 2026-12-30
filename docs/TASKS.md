@@ -26,6 +26,10 @@
 - [ ] Cota do leitor: ignorar pontos no endereço do Gmail, em `receiptKey()` e `receiptQuotaKey.ts`
 - [ ] Levar os dados do aparelho para a nuvem no primeiro login
 - [ ] Dividir gasto do grupo por porcentagem
+- [ ] Convite para o grupo por link
+- [ ] Aviso de conta vencendo fora do app (pede servidor e cron)
+- [ ] Importar extrato do banco (OFX ou CSV)
+- [ ] Testar o Pix copia e cola em bancos reais (dono)
 
 ### 3. Base
 
@@ -37,6 +41,10 @@
 
 ## Concluído
 
+- [x] Telas em forma de nota e ações de um toque: "+" em toda tela, Paguei, Cobrar, Pagar, limite editável; grupos dentro de
+      É pra Rachar, Relatórios em uma página, página inicial menor (2026-12-30)
+- [x] Cartão de crédito: parcelas, fechamento e fatura (2026-12-30); as rules novas vão ao ar antes do push
+- [x] Pix copia e cola com o valor, na cobrança do WhatsApp e na hora de pagar (2026-12-30)
 - [x] Seletores no padrão do app: caixa, seta e lista aberta (`select.field` em `globals.css`); o Tailwind passa a ler toda a pasta `src`
 - [x] Racha compartilhado: quem é posto pelo e-mail vê o grupo em tempo real; fechar o racha; comprovante lido pelo Gemini,
       pago ou pendente, com confirmação de quem recebe (2026-12-29); rules publicadas

@@ -55,7 +55,7 @@ it("restaura backup com recorrências e mais de 500 lançamentos", async () => {
   const { rule, transactions } = fixo(1);
   const muitos = Array.from({ length: 620 }, (_, i) => ({ ...transactions[0], id: `t${i}` }));
   await restoreBackupFirestore(db, "ana", "Dona", {
-    categories: DEFAULT_CATEGORIES, recurrences: [rule], transactions: muitos, groups: [],
+    categories: DEFAULT_CATEGORIES, recurrences: [rule], transactions: muitos, groups: [], cards: [],
   });
   const salvo = await loadFirestoreState(db, "ana");
   expect(salvo.transactions).toHaveLength(620);
@@ -68,7 +68,7 @@ it("cópia com grupo de outra conta entra como grupo próprio, sem duplicar ao r
     ownerUid: "bia", memberUids: ["bia"],
   };
   await createGroupFirestore(banco("bia"), "bia", "Dona", grupo);
-  const copia = { categories: DEFAULT_CATEGORIES, recurrences: [], transactions: [], groups: [grupo] };
+  const copia = { categories: DEFAULT_CATEGORIES, recurrences: [], transactions: [], groups: [grupo], cards: [] };
   await restoreBackupFirestore(banco("ana"), "ana", "Dona", copia);
   await restoreBackupFirestore(banco("ana"), "ana", "Dona", copia);
   const daAna = await grupos(banco("ana"), "ana");
@@ -98,6 +98,7 @@ it("excluir a conta apaga tudo da pessoa e nada das outras", async () => {
   const muitos = Array.from({ length: 480 }, (_, i) => ({ ...transactions[0], id: `t${i}` }));
   await restoreBackupFirestore(banco("ana"), "ana", "Dona", {
     categories: DEFAULT_CATEGORIES, recurrences: [rule], transactions: muitos, groups: [grupo],
+    cards: [{ id: "c1", name: "Roxo", closingDay: 3, dueDay: 10, createdAtISO: "2026-01-01" }],
   });
   await upsertBatchTransactionsFirestore(banco("bia"), "bia", transactions, [rule]);
   await createGroupFirestore(banco("bia"), "bia", "Dona", { ...grupo, id: "g2" });
@@ -121,6 +122,7 @@ it("excluir a conta apaga tudo da pessoa e nada das outras", async () => {
       expect(await caminhos(nome)).toEqual([expect.stringContaining("users/bia/")]);
     }
     expect(await caminhos("categories")).toEqual([]);
+    expect(await caminhos("cards")).toEqual([]);
     expect(await caminhos("usage")).toEqual([]);
     // O dia de hoje fica: é ele que impede zerar o limite criando outra conta.
     expect(await caminhos("days")).toEqual([`${leituras}/${quotaDay()}`]);
@@ -148,5 +150,7 @@ it("as rules aceitam tudo que o app grava: fixos, variáveis, grupo com pagament
   const salvo = await loadFirestoreState(banco("ana"), "ana");
   expect(salvo.transactions).toHaveLength(dados.transactions.length + 1);
   expect(salvo.recurrences).toHaveLength(dados.recurrences.length);
+  expect(salvo.cards).toEqual(dados.cards);
+  expect(salvo.transactions.filter((t) => t.cardId)).not.toHaveLength(0);
   expect((await grupos(banco("ana"), "ana"))[0].payments).toHaveLength(1);
 });

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { comparePace, computeFixedVariable, computePeopleBalances, computeSpendingPace } from "@/lib/finance/dashboards";
+import { comparePace, computeFixedVariable, computeSpendingPace, myOpenTransfers } from "@/lib/finance/dashboards";
 import { splitEquallyCents } from "@/lib/finance/splitwise";
 import type { SplitGroup, Transaction } from "@/types/finance";
 
@@ -31,7 +31,7 @@ it("contas abertas: só as que envolvem você, com o sinal certo", () => {
     members: [{ id: "eu", name: "Você", isCurrentUser: true }, { id: "ana", name: "Ana" }, { id: "bia", name: "Bia" }],
     expenses: [{ id: "g", title: "x", amountCents: 300, dateISO: "2027-01-01", paidByMemberId: pagador, splitMode: "equal", shares: splitEquallyCents(300, ["eu", "ana", "bia"]) }],
   });
-  expect(computePeopleBalances([grupo("praia", "eu"), grupo("casa", "ana")]).map((p) => [p.groupName, p.name, p.netCents])).toEqual([
+  expect(myOpenTransfers([grupo("praia", "eu"), grupo("casa", "ana")]).map((p) => [p.group.name, p.name, p.netCents])).toEqual([
     ["praia", "Ana", 100], ["praia", "Bia", 100], ["casa", "Ana", -100],
   ]);
 });

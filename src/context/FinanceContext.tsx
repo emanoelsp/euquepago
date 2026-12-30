@@ -27,6 +27,7 @@ import {
 import { buildInitialSeedData, STARTER_CATEGORIES } from "@/lib/storage/seed";
 import {
   deleteAccountDataFirestore,
+  deleteCardFirestore,
   deleteCategoryFirestore,
   deleteTransactionsFirestore,
   loadFirestoreState,
@@ -34,15 +35,17 @@ import {
   restoreBackupFirestore,
   saveLocalState,
   upsertBatchTransactionsFirestore,
+  upsertCardFirestore,
   upsertCategoryFirestore,
   upsertTransactionFirestore,
   type FinanceStateSnapshot,
 } from "@/lib/storage/repository";
+import { buildCardPurchase, type CardPurchaseInput } from "@/lib/finance/card";
 import { generateId, getTodayISO } from "@/lib/utils";
 import { groupNews } from "@/lib/finance/settlement";
 import { normalizeEmail, watchGroups, type Viewer } from "@/lib/storage/groupStore";
 import { accountName, useGroupActions } from "@/context/useGroupActions";
-import type { Category, SplitGroup, Transaction } from "@/types/finance";
+import type { Card, Category, SplitGroup, Transaction, TransactionStatus } from "@/types/finance";
 
 export interface Notice {
   id: string;
@@ -74,8 +77,13 @@ interface FinanceContextValue extends FinanceStateSnapshot, GroupActions {
   deleteAccount: (password: string) => Promise<string | null>;
   addVariableTransaction: (tx: NewTransaction) => Transaction;
   addFixedTransactionSeries: (input: CreateFixedSeriesInput) => void;
+  /** Devolve as parcelas; a primeira é a da próxima fatura. */
+  addCardPurchase: (input: CardPurchaseInput) => Transaction[];
+  saveCard: (card: Card) => void;
+  removeCard: (cardId: string) => void;
   updateTransaction: (tx: Transaction, scope?: EditScope) => void;
   toggleTransactionStatus: (txId: string) => void;
+  setTransactionsStatus: (txIds: string[], status: TransactionStatus) => void;
   deleteTransaction: (txId: string, scope?: EditScope) => void;
   saveCategory: (category: Category) => void;
   removeCategory: (categoryId: string) => void;
@@ -91,7 +99,7 @@ const viewerOf = (user: User): Viewer => ({
   email: user.emailVerified && user.email ? normalizeEmail(user.email) : null,
 });
 
-const EMPTY: FinanceStateSnapshot = { categories: [], recurrences: [], transactions: [], groups: [] };
+const EMPTY: FinanceStateSnapshot = { categories: [], recurrences: [], transactions: [], groups: [], cards: [] };
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
 
@@ -348,6 +356,30 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     if (target) updateTransaction({ ...target, status: target.status === "paid" ? "pending" : "paid" });
   };
 
+  const setTransactionsStatus = (txIds: string[], status: TransactionStatus) => {
+    const ids = new Set(txIds);
+    const changed = dataRef.current.transactions.filter((t) => ids.has(t.id) && t.status !== status).map((t) => ({ ...t, status }));
+    apply({ transactions: upsertById(dataRef.current.transactions, changed) });
+    sync((db, uid) => upsertBatchTransactionsFirestore(db, uid, changed));
+  };
+
+  const addCardPurchase = (input: CardPurchaseInput) => {
+    const created = buildCardPurchase(input);
+    apply({ transactions: [...created, ...dataRef.current.transactions] });
+    sync((db, uid) => upsertBatchTransactionsFirestore(db, uid, created));
+    return created;
+  };
+
+  const saveCard = (card: Card) => {
+    apply({ cards: upsertById(dataRef.current.cards, [card]) });
+    sync((db, uid) => upsertCardFirestore(db, uid, card));
+  };
+
+  const removeCard = (cardId: string) => {
+    apply({ cards: dataRef.current.cards.filter((c) => c.id !== cardId) });
+    sync((db, uid) => deleteCardFirestore(db, uid, cardId));
+  };
+
   const deleteTransaction = (txId: string, scope: EditScope = "single") => {
     const { transactions, recurrences } = dataRef.current;
     const target = transactions.find((t) => t.id === txId);
@@ -432,6 +464,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         addFixedTransactionSeries,
         updateTransaction,
         toggleTransactionStatus,
+        setTransactionsStatus,
+        addCardPurchase,
+        saveCard,
+        removeCard,
         deleteTransaction,
         saveCategory,
         removeCategory,

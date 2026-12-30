@@ -19,8 +19,8 @@ Descreve o que **existe** no código. Mudou a stack ou a segurança? Atualize aq
 
 ```txt
 src/app/page.tsx        página inicial pública, sem Firebase; o exemplo sai de src/lib/landingExample.ts
-src/app/(app)           app: inicio; eu-que-pago (lancamentos, scanner); e-pra-rachar (grupos); relatorios
-                        (categorias, comparativo; o período fica em context/ReportContext); perfil configuracoes entrar exclusao-de-dados
+src/app/(app)           app: inicio; eu-que-pago; lancamentos; scanner; e-pra-rachar (?grupo=id abre o grupo); relatorios;
+                        (lançar, de qualquer tela: context/QuickEntryContext); perfil configuracoes entrar exclusao-de-dados
 src/app/api/ocr/receipt única rota de API
 src/components          AppShell, blocos do início, lançamento, leitor de notas; `ui/` tem Dialog, Segmented, MonthSwitcher
 src/context             FinanceContext: estado do app e gravação nos dois modos

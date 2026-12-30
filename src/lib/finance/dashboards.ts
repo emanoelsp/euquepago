@@ -1,5 +1,6 @@
 import { computePeriodMetrics } from "@/lib/finance/analytics";
-import { computeGroupSettlement } from "@/lib/finance/splitwise";
+import { paymentState } from "@/lib/finance/paymentState";
+import { groupTransfers, type TransferStatus } from "@/lib/finance/settlement";
 import { formatMonthLabel, shiftMonthKey } from "@/lib/utils";
 import type { SplitGroup, Transaction } from "@/types/finance";
 
@@ -78,29 +79,30 @@ export function computeCategoryYear(transactions: Transaction[], categoryId: str
   });
 }
 
-export interface PersonBalance {
+export interface OpenTransfer {
   key: string;
   name: string;
-  groupId: string;
-  groupName: string;
+  group: SplitGroup;
+  item: TransferStatus;
   netCents: number; // > 0 te deve, < 0 você deve
 }
 
-/** Com quem você tem conta aberta, um registro por pessoa em cada grupo, do maior valor para o menor. */
-export function computePeopleBalances(groups: SplitGroup[]): PersonBalance[] {
+/** O que a pessoa ainda tem a pagar ou a receber, somando os grupos, do maior valor para o menor. */
+export function myOpenTransfers(groups: SplitGroup[]): OpenTransfer[] {
   return groups
     .flatMap((group) => {
       const me = group.members.find((m) => m.isCurrentUser)?.id;
-      return computeGroupSettlement(group.members, group.expenses, group.payments)
-        .transfers.filter((t) => t.fromMemberId === me || t.toMemberId === me)
-        .map((t) => {
-          const otherId = t.fromMemberId === me ? t.toMemberId : t.fromMemberId;
+      return groupTransfers(group)
+        .filter(({ transfer: t, payment }) => (t.fromMemberId === me || t.toMemberId === me) && paymentState(payment) !== "paid")
+        .map((item) => {
+          const { fromMemberId, toMemberId, amountCents } = item.transfer;
+          const otherId = fromMemberId === me ? toMemberId : fromMemberId;
           return {
-            key: `${group.id}:${otherId}`,
+            key: `${group.id}:${item.id ?? otherId}`,
             name: group.members.find((m) => m.id === otherId)?.name ?? "Participante",
-            groupId: group.id,
-            groupName: group.name,
-            netCents: t.toMemberId === me ? t.amountCents : -t.amountCents,
+            group,
+            item,
+            netCents: toMemberId === me ? amountCents : -amountCents,
           };
         });
     })

@@ -29,7 +29,7 @@ export default function ExclusaoDeDadosPage() {
       <section>
         <h2 className="card-title">O que é apagado</h2>
         <p className="mt-1">
-          Sua conta, lançamentos, categorias e limites, e os grupos que você criou, com nomes, e-mails e chaves Pix
+          Sua conta, lançamentos, categorias, limites e cartões cadastrados (só o apelido e os dias da fatura), e os grupos que você criou, com nomes, e-mails e chaves Pix
           dos participantes. Nos grupos criados por outra pessoa, você sai, e o e-mail, o nome e o Pix que você informou
           são apagados.
         </p>

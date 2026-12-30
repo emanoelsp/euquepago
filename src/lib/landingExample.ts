@@ -45,15 +45,6 @@ export const FIXED_CENTS = sum(MONTH.fixed);
 export const EXPENSE_CENTS = sum(BY_CATEGORY);
 export const BALANCE_CENTS = MONTH.incomeCents - EXPENSE_CENTS;
 
-export const EXPENSE_BY_MONTH = [
-  { label: "Jul", cents: 312_000 },
-  { label: "Ago", cents: 348_000 },
-  { label: "Set", cents: 299_000 },
-  { label: "Out", cents: 405_000 },
-  { label: "Nov", cents: 331_000 },
-  { label: "Dez", cents: EXPENSE_CENTS },
-];
-
 const members = [
   { id: "rafa", name: "Você", shareName: "Rafa", isCurrentUser: true, pixKey: "rafa@exemplo.com" },
   { id: "bia", name: "Bia" },

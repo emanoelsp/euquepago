@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Plus, Repeat, Search, Trash2 } from "lucide-react";
+import { CreditCard, Repeat, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { useFinance } from "@/context/FinanceContext";
 import { computePeriodMetrics } from "@/lib/finance/analytics";
@@ -26,6 +26,7 @@ export default function LancamentosPage() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [natureFilter, setNatureFilter] = useState<NatureFilter>("all");
   const [search, setSearch] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
@@ -54,14 +55,9 @@ export default function LancamentosPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <MonthSwitcher monthKey={monthKey} onChange={setMonthKey} />
-        <button onClick={() => setCreating(true)} className="btn-primary">
-          <Plus className="h-4 w-4" /> Lançar
-        </button>
-      </div>
+      <MonthSwitcher monthKey={monthKey} onChange={setMonthKey} />
 
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <div className="flex gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
           <input
@@ -73,6 +69,16 @@ export default function LancamentosPage() {
             className="field pl-10"
           />
         </div>
+        <button
+          onClick={() => setShowFilters((v) => !v)}
+          aria-expanded={showFilters}
+          aria-controls="filters"
+          className={cn("btn-quiet shrink-0", (typeFilter !== "all" || natureFilter !== "all") && "border-ink bg-ink text-white hover:bg-ink-soft")}
+        >
+          <SlidersHorizontal className="h-4 w-4" /> Filtrar
+        </button>
+      </div>
+      <div id="filters" hidden={!showFilters} className={showFilters ? "flex flex-col gap-3 sm:flex-row" : undefined}>
         <Segmented
           label="Tipo"
           value={typeFilter}
@@ -88,7 +94,7 @@ export default function LancamentosPage() {
           aria-label="Fixos ou variáveis"
           value={natureFilter}
           onChange={(e) => setNatureFilter(e.target.value as NatureFilter)}
-          className="field lg:w-48"
+          className="field sm:w-48"
         >
           <option value="all">Fixos e variáveis</option>
           <option value="fixed">Só fixos</option>
@@ -141,6 +147,12 @@ export default function LancamentosPage() {
                                 {category?.name ?? "Sem categoria"}
                                 {tx.groupExpenseRef && `, sua parte em ${tx.groupExpenseRef.groupName}`}
                               </span>
+                              {tx.cardId && (
+                                <span className="flex shrink-0 items-center gap-1">
+                                  <CreditCard className="h-3 w-3" aria-label="No cartão" />
+                                  {tx.totalInstallments ? `${tx.installmentIndex} de ${tx.totalInstallments}` : null}
+                                </span>
+                              )}
                               {tx.nature === "fixed" && (
                                 <span className="flex shrink-0 items-center gap-1">
                                   <Repeat className="h-3 w-3" aria-label="Fixo" />
@@ -195,7 +207,7 @@ export default function LancamentosPage() {
       )}
       {deleting && (
         <Dialog title={`Excluir "${deleting.title}"`} onClose={() => setDeleting(null)}>
-          <p className="text-muted">Este lançamento se repete todo mês. O que você quer excluir?</p>
+          <p className="text-muted">{deleting.cardId ? "Esta compra foi parcelada" : "Este lançamento se repete todo mês"}. O que você quer excluir?</p>
           <div className="mt-5 flex flex-col gap-2">
             <button
               className="btn-quiet"
@@ -204,7 +216,7 @@ export default function LancamentosPage() {
                 setDeleting(null);
               }}
             >
-              Só este mês
+              {deleting.cardId ? "Só esta parcela" : "Só este mês"}
             </button>
             <button
               className="btn bg-outflow text-white hover:bg-outflow/90"
@@ -213,7 +225,7 @@ export default function LancamentosPage() {
                 setDeleting(null);
               }}
             >
-              Este e todos os próximos
+              {deleting.cardId ? "Esta e as próximas" : "Este e todos os próximos"}
             </button>
           </div>
         </Dialog>

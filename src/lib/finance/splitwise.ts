@@ -1,4 +1,5 @@
 import { paymentState, type PaymentState } from "@/lib/finance/paymentState";
+import { buildPixCode } from "@/lib/finance/pix";
 import { APP_NAME } from "@/lib/brand";
 import { formatBRL } from "@/lib/utils";
 import type {
@@ -226,10 +227,12 @@ export function buildGroupSummary(group: SplitGroup, summary: GroupSettlementSum
 export function buildChargeMessage(group: SplitGroup, transfer: SettlementTransfer): string {
   const from = group.members.find((m) => m.id === transfer.fromMemberId);
   const to = group.members.find((m) => m.id === transfer.toMemberId);
+  const code = to?.pixKey && buildPixCode({ pixKey: to.pixKey, receiverName: nameForOthers(to), amountCents: transfer.amountCents });
   return [
     `Oi, ${nameForOthers(from)}! Fechei a conta de *${group.name}*.`,
     `Você paga *${formatBRL(transfer.amountCents)}* pra *${nameForOthers(to)}*.`,
     ...(to?.pixKey ? [`Pix: ${to.pixKey}`] : []),
+    ...(code ? ["", "Pix copia e cola, já com o valor:", code] : []),
     "",
     signature,
   ].join("\n");

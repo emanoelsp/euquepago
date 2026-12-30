@@ -22,7 +22,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       aria-labelledby={titleId}
       onClose={onClose}
       onMouseDown={(e) => e.target === ref.current && ref.current?.close()}
-      className="dialog overflow-y-auto text-left rounded-2xl bg-white p-0 text-ink"
+      className="dialog scroll-pb-24 scroll-pt-16 overflow-y-auto text-left rounded-2xl bg-white p-0 text-ink"
     >
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white py-2 pl-5 pr-2">
         <h2 id={titleId} className="card-title">

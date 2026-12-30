@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useSplitExpense } from "@/components/groups/useSplitExpense";
 import { Dialog } from "@/components/ui/Dialog";
+import { ReceiptAmount } from "@/components/ui/ReceiptAmount";
 import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import { isValidDateISO } from "@/lib/finance/receipt";
@@ -74,19 +75,7 @@ export function ExpenseDialog({ group, onClose, draft }: { group: SplitGroup; on
   return (
     <Dialog title="Novo gasto" onClose={onClose}>
       <form onSubmit={save} className="space-y-5">
-        <div>
-          <label htmlFor="expense-amount" className="label">
-            Valor (R$)
-          </label>
-          <input
-            id="expense-amount"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={amountText}
-            onChange={(e) => setAmountText(e.target.value)}
-            className="display w-full rounded-xl border border-line bg-white px-4 py-3 text-5xl placeholder:text-muted/50 focus-visible:border-brand"
-          />
-        </div>
+        <ReceiptAmount id="expense-amount" value={amountText} onChange={setAmountText} />
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="min-w-0 sm:col-span-2">
             <label htmlFor="expense-title" className="label">

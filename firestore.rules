@@ -5,11 +5,13 @@ rules_version = '2';
 // ===============================================================
 // users/{uid}/transactions/{id}  lancamento: id, type, nature, title, amountCents (int > 0), dateISO,
 //                                competenceMonth, status, categoryId, createdAtISO; opcionais: notes,
-//                                recurrenceId, installmentIndex, totalInstallments, groupExpenseRef
+//                                recurrenceId, installmentIndex, totalInstallments, groupExpenseRef,
+//                                cardId e purchaseDateISO (compra no cartao)
 // users/{uid}/recurrences/{id}   regra do fixo: id, type, title, amountCents, categoryId, startDateISO,
 //                                repeatMonths (int ou null), dayOfMonth, active, createdAtISO;
 //                                opcional: generatedThrough
 // users/{uid}/categories/{id}    id, name, type, color; opcional: monthlyLimitCents
+// users/{uid}/cards/{id}         cartao: id, name, closingDay e dueDay (1 a 31), createdAtISO
 // users/{uid}/usage/{AAAA-MM-DD} contador antigo de leituras, sem uso: so leitura e exclusao
 // receiptUsage/{codigo}/days/{AAAA-MM-DD}  receipts: leituras de nota no dia (so sobe, ate 30); o codigo
 //                                e o SHA-256 da identidade confirmada, ver receiptKey()
@@ -72,7 +74,7 @@ service cloud.firestore {
           'status', 'categoryId', 'createdAtISO'])
         && data.keys().hasOnly(['id', 'type', 'nature', 'title', 'amountCents', 'dateISO', 'competenceMonth',
           'status', 'categoryId', 'createdAtISO', 'notes', 'recurrenceId', 'installmentIndex',
-          'totalInstallments', 'groupExpenseRef'])
+          'totalInstallments', 'groupExpenseRef', 'cardId', 'purchaseDateISO'])
         && data.id == id
         && data.type in ['income', 'expense']
         && data.nature in ['fixed', 'variable']
@@ -85,6 +87,8 @@ service cloud.firestore {
         && isText(data.createdAtISO, 40)
         && isOptionalText(data, 'notes', 2000)
         && isOptionalText(data, 'recurrenceId', 200)
+        && isOptionalText(data, 'cardId', 200)
+        && (!('purchaseDateISO' in data) || isDateISO(data.purchaseDateISO))
         && isOptionalInt(data, 'installmentIndex')
         && isOptionalInt(data, 'totalInstallments')
         && (!('groupExpenseRef' in data) || (
@@ -123,6 +127,21 @@ service cloud.firestore {
         && (!('monthlyLimitCents' in data) || isCents(data.monthlyLimitCents));
     }
 
+    function isMonthDay(value) {
+      return value is int && value >= 1 && value <= 31;
+    }
+
+    function isValidCard(id) {
+      let data = request.resource.data;
+      return data.keys().hasAll(['id', 'name', 'closingDay', 'dueDay', 'createdAtISO'])
+        && data.keys().hasOnly(['id', 'name', 'closingDay', 'dueDay', 'createdAtISO'])
+        && data.id == id
+        && isText(data.name, 60)
+        && isMonthDay(data.closingDay)
+        && isMonthDay(data.dueDay)
+        && isText(data.createdAtISO, 40);
+    }
+
     // Dados financeiros privados: so a propria pessoa, e so no formato que o app usa.
     match /users/{uid} {
       match /transactions/{txId} {
@@ -138,6 +157,11 @@ service cloud.firestore {
       match /categories/{catId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidCategory(catId);
+      }
+
+      match /cards/{cardId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidCard(cardId);
       }
 
       // Contador antigo, por uid. Nao vale mais para o limite: so pode ser lido e apagado.
