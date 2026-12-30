@@ -37,6 +37,7 @@
 
 ## Concluído
 
+- [x] Seletores no padrão do app: caixa, seta e lista aberta (`select.field` em `globals.css`); o Tailwind passa a ler toda a pasta `src`
 - [x] Racha compartilhado: quem é posto pelo e-mail vê o grupo em tempo real; fechar o racha; comprovante lido pelo Gemini,
       pago ou pendente, com confirmação de quem recebe (2026-12-29); rules publicadas
 - [x] Início simples: a nota do mês (entradas, saídas, sobra) e dois botões em forma de nota, Eu que pago e É pra rachar, cada um com lançamento

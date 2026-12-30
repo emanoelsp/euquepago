@@ -5,6 +5,7 @@
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23566070' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 @layer base {
@@ -60,6 +61,77 @@
   }
   .skeleton {
     @apply animate-pulse rounded-2xl bg-line/70;
+  }
+}
+
+/* Seletor: mesma caixa e seta em todo navegador. Onde não há `base-select`, a lista aberta é a do sistema. */
+select.field {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+  background-image: var(--chevron);
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+}
+@media (hover: hover) {
+  select.field:hover {
+    @apply border-muted;
+  }
+}
+@supports (appearance: base-select) {
+  select.field,
+  select.field::picker(select) {
+    appearance: base-select;
+  }
+  select.field {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    contain: paint;
+    background-image: none;
+    white-space: nowrap;
+    line-height: calc(2.75rem - 2px);
+  }
+  /* A seta tem fundo próprio: nome comprido some por baixo dela. */
+  select.field::picker-icon {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 auto;
+    width: 2.75rem;
+    border-radius: 0 0.6875rem 0.6875rem 0;
+    background:
+      var(--chevron) right 0.75rem center / 1rem no-repeat,
+      linear-gradient(to right, transparent, white 35%);
+  }
+  select.field::picker(select) {
+    @apply rounded-xl border border-line bg-white p-1 text-ink;
+    margin-block: 0.25rem;
+    width: anchor-size(width);
+    max-height: 20rem;
+    box-shadow: 0 8px 24px oklch(0.26 0.055 262 / 0.16);
+  }
+  select.field option {
+    @apply flex min-h-11 items-center gap-2 rounded-lg px-2.5 py-2 leading-snug;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  select.field option:hover,
+  select.field option:focus-visible {
+    @apply bg-surface;
+  }
+  select.field option:focus-visible {
+    outline-offset: -2px;
+  }
+  select.field option:checked {
+    @apply bg-brand-tint font-semibold;
+  }
+  select.field option::checkmark {
+    @apply text-brand;
+    order: 1;
+    margin-left: auto;
   }
 }
 
