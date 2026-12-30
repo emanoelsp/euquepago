@@ -101,8 +101,9 @@ it("dado quebrado ou de participante que não existe fica de fora do grupo", () 
   const lido = fromGroupDoc({
     ...doc,
     members: [...doc.members, null, { id: "x", name: { a: 1 } }],
-    expenseById: { hotel, a: null, b: { ...hotel, title: {} }, c: { ...hotel, paidByMemberId: "fantasma" } },
-    paymentById: { a: 1, b: { id: "b", ...devo, toMemberId: "fantasma", dateISO: "2027-01-10" } },
+    expenseById: { hotel, a: null, b: { ...hotel, title: {} }, c: { ...hotel, paidByMemberId: "fantasma" },
+      d: { ...hotel, dateISO: "2026-99-99" }, e: { ...hotel, dateISO: "ontem" } },
+    paymentById: { a: 1, b: { id: "b", ...devo, toMemberId: "fantasma", dateISO: "2027-01-10" }, c: { id: "c", ...devo, dateISO: "2026-13-01" } },
     profiles: { ana: { pixKey: 7 } },
     plan: { t: devo, ruim: null },
   }, { uid: "u-eu", email: null });

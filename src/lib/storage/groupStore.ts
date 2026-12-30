@@ -58,17 +58,22 @@ export function toGroupDoc(group: SplitGroup, uid: string, ownerName: string): G
 const isCents = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
 const areTexts = (...values: unknown[]) => values.every((v) => typeof v === "string");
 const areOptionalTexts = (...values: unknown[]) => values.every((v) => v === undefined || typeof v === "string");
+/** As rules só conferem o formato: 2026-99-99 passa por elas e quebraria ao virar texto. */
+const isDate = (value: unknown) =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 const isUsableMember = (m: GroupDoc["members"][number]) => areTexts(m?.id, m?.name) && areOptionalTexts(m.pixKey);
 const isUsableTransfer = (t: SettlementTransfer, ids: Set<string>) =>
   isCents(t?.amountCents) && ids.has(t.fromMemberId) && ids.has(t.toMemberId);
 const isUsablePayment = (p: GroupPayment, ids: Set<string>) =>
   isUsableTransfer(p, ids) &&
-  areTexts(p.id, p.dateISO) &&
+  areTexts(p.id) &&
+  isDate(p.dateISO) &&
   areOptionalTexts(p.status, p.via, p.transactionId, p.byUid) &&
   (p.reasons === undefined || (Array.isArray(p.reasons) && areTexts(...p.reasons)));
 const isUsableExpense = (e: GroupExpense, ids: Set<string>) =>
   isCents(e?.amountCents) &&
-  areTexts(e.id, e.title, e.dateISO) &&
+  areTexts(e.id, e.title) &&
+  isDate(e.dateISO) &&
   areOptionalTexts(e.notes, e.byUid) &&
   ids.has(e.paidByMemberId) &&
   Array.isArray(e.shares) &&
@@ -244,13 +249,21 @@ export async function setMemberAccessFirestore(
 
 /** Tira do grupo o e-mail, o nome e o Pix que ela mesma informou. */
 export async function leaveGroupFirestore(db: Firestore, groupId: string, memberId: string, email: string) {
-  await updateDoc(
-    groupRef(db, groupId),
-    "memberEmails", arrayRemove(email),
-    new FieldPath("memberIdByKey", email), deleteField(),
-    // Grupo malfeito por outra conta pode vir sem participante, e isso não pode impedir a saída.
-    ...(memberId && typeof memberId === "string" ? [new FieldPath("profiles", memberId), deleteField()] : [])
-  );
+  // `async` porque o SDK lança campo inválido na hora, sem promessa.
+  const leave = async (...profile: unknown[]) =>
+    updateDoc(
+      groupRef(db, groupId),
+      "memberEmails", arrayRemove(email),
+      new FieldPath("memberIdByKey", email), deleteField(),
+      ...profile
+    );
+  // Grupo malfeito por outra conta pode ter um participante que o Firestore não aceita como campo ("__x__", vazio).
+  // Nesse caso não existe nome nem Pix guardado, e isso não pode impedir a saída nem a exclusão da conta.
+  if (!memberId || typeof memberId !== "string") return leave();
+  await leave(new FieldPath("profiles", memberId), deleteField()).catch((err) => {
+    if (err?.code !== "invalid-argument") throw err;
+    return leave();
+  });
 }
 
 export async function setGroupProfileFirestore(

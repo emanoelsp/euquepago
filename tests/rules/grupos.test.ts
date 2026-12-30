@@ -157,7 +157,7 @@ it("dono não troca nem apaga o Pix de quem tem acesso, nem assume o lugar de ou
 
 it("grupo malfeito por outra conta não derruba os outros, e dá para sair dele", async () => {
   const base = (await getDoc(g1(conta("ana")))).data()!;
-  for (const [id, alvo] of [["ruim1", 5], ["ruim2", ""]] as const) {
+  for (const [id, alvo] of [["ruim1", 5], ["ruim2", ""], ["ruim3", "__x__"], ["ruim4", "x".repeat(1600)]] as const) {
     await setDoc(doc(conta("eva"), "groups", id), {
       ...base, id, ownerUid: "eva", memberUids: ["eva"], memberEmails: ["bia@teste.com"], profiles: {},
       memberIdByKey: { eva: "eu", "bia@teste.com": alvo }, members: [null, 3], paymentById: { x: null }, expenseById: { x: 1 },
