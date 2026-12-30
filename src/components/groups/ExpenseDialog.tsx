@@ -1,19 +1,21 @@
 "use client";
 
 import React, { useState } from "react";
+import { useSplitExpense } from "@/components/groups/useSplitExpense";
 import { Dialog } from "@/components/ui/Dialog";
 import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import { isValidDateISO } from "@/lib/finance/receipt";
 import { splitEquallyCents } from "@/lib/finance/splitwise";
 import { formatBRL, generateId, getTodayISO, parseBRLInputToCents } from "@/lib/utils";
-import type { SplitGroup } from "@/types/finance";
+import type { EntryDraft, SplitGroup } from "@/types/finance";
 
-export function ExpenseDialog({ group, onClose }: { group: SplitGroup; onClose: () => void }) {
-  const { categories, addGroupExpense, removeGroupExpense, notify } = useFinance();
+export function ExpenseDialog({ group, onClose, draft }: { group: SplitGroup; onClose: () => void; draft?: EntryDraft }) {
+  const { categories } = useFinance();
+  const splitExpense = useSplitExpense();
   const me = group.members.find((m) => m.isCurrentUser);
-  const [title, setTitle] = useState("");
-  const [amountText, setAmountText] = useState("");
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [amountText, setAmountText] = useState(draft?.amountText ?? "");
   const [dateISO, setDateISO] = useState(getTodayISO);
   const [payerId, setPayerId] = useState(me?.id ?? group.members[0].id);
   const [splitMode, setSplitMode] = useState<"equal" | "exact">("equal");
@@ -61,19 +63,11 @@ export function ExpenseDialog({ group, onClose }: { group: SplitGroup; onClose: 
       splitMode,
       shares,
     };
-    const includesMyShare = addsMyShare && myShareCents > 0;
-    addGroupExpense(
+    splitExpense(
       group,
       expense,
-      includesMyShare ? { categoryId: options.find((c) => c.id === categoryId)?.id ?? options[0]?.id ?? "cat_outros" } : undefined
+      addsMyShare ? (options.find((c) => c.id === categoryId)?.id ?? options[0]?.id ?? "cat_outros") : undefined
     );
-    notify({
-      tone: "success",
-      text: `${expense.title}, ${formatBRL(amountCents)}, em ${group.name}.${
-        includesMyShare ? ` Sua parte, ${formatBRL(myShareCents)}, entrou nas suas saídas.` : ""
-      }`,
-      action: { label: "Desfazer", run: () => removeGroupExpense(group.id, expense.id) },
-    });
     onClose();
   };
 

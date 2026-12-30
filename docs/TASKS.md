@@ -33,6 +33,8 @@
 
 ## Concluído
 
+- [x] Início simples: a nota do mês (entradas, saídas, sobra) e dois botões em forma de nota, Eu que pago e É pra rachar, cada um com lançamento
+      rápido; o formulário completo recebe o que já foi digitado (2026-12-29)
 - [x] Limite de leituras por e-mail confirmado ou Facebook: excluir a conta e criar outra não zera o dia;
       rules publicadas (2026-12-29)
 - [x] Vai pro racha no jeito do Splitwise (saldo primeiro, gastos por mês com o efeito para você, novo gasto em janela) e

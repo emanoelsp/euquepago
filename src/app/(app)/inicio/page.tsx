@@ -1,63 +1,73 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight, Plus, ScanLine } from "lucide-react";
+import { MonthBalance } from "@/components/MonthBalance";
+import { QuickExpenseDialog } from "@/components/QuickExpenseDialog";
+import { TransactionModal } from "@/components/TransactionModal";
+import { ExpenseDialog } from "@/components/groups/ExpenseDialog";
+import { NewGroupDialog } from "@/components/groups/NewGroupDialog";
+import { QuickSplitDialog } from "@/components/groups/QuickSplitDialog";
+import { TicketButton } from "@/components/ui/TicketButton";
 import { useFinance } from "@/context/FinanceContext";
 import { computePeriodMetrics } from "@/lib/finance/analytics";
-import { computeBudgets, computeInsights, listBills, monthElapsed } from "@/lib/finance/insights";
 import { computeMyPosition } from "@/lib/finance/splitwise";
 import { formatBRL, getCurrentMonthKey, getTodayISO } from "@/lib/utils";
-import { BillsCard } from "@/components/BillsCard";
-import { BudgetsCard } from "@/components/BudgetsCard";
-import { MonthBalance } from "@/components/MonthBalance";
-import { QuickDailyExpenseCard } from "@/components/QuickDailyExpenseCard";
-import { TransactionModal } from "@/components/TransactionModal";
-import { MonthSwitcher } from "@/components/ui/MonthSwitcher";
+import type { EntryDraft } from "@/types/finance";
 
-export default function DashboardPage() {
-  const { transactions, categories, groups, storageMode, startEmpty } = useFinance();
-  const [monthKey, setMonthKey] = useState(getCurrentMonthKey);
-  const [modalOpen, setModalOpen] = useState(false);
+type OpenDialog =
+  | { kind: "expense" }
+  | { kind: "expense-full"; draft: EntryDraft }
+  | { kind: "split"; groupId?: string }
+  | { kind: "split-full"; groupId: string; draft: EntryDraft }
+  | { kind: "new-group" };
+
+export default function InicioPage() {
+  const { transactions, groups, storageMode, startEmpty } = useFinance();
+  const [open, setOpen] = useState<OpenDialog | null>(null);
+  const close = () => setOpen(null);
+  const monthKey = getCurrentMonthKey();
   const todayISO = getTodayISO();
 
-  const monthTransactions = useMemo(
-    () =>
-      transactions
-        .filter((t) => t.competenceMonth === monthKey)
-        .sort((a, b) => b.dateISO.localeCompare(a.dateISO)),
+  const metrics = useMemo(
+    () => computePeriodMetrics(transactions.filter((t) => t.competenceMonth === monthKey)),
     [transactions, monthKey]
   );
-  const metrics = useMemo(() => computePeriodMetrics(monthTransactions), [monthTransactions]);
-  const budgets = useMemo(() => computeBudgets(monthTransactions, categories), [monthTransactions, categories]);
-  const bills = useMemo(() => listBills(transactions, monthKey, todayISO), [transactions, monthKey, todayISO]);
-  const insights = useMemo(
-    () => computeInsights(transactions, categories, monthKey, todayISO),
-    [transactions, categories, monthKey, todayISO]
+  const todayCents = useMemo(
+    () => transactions.filter((t) => t.type === "expense" && t.dateISO === todayISO).reduce((sum, t) => sum + t.amountCents, 0),
+    [transactions, todayISO]
   );
-  const position = useMemo(() => computeMyPosition(groups), [groups]);
-  const dailyTransactions = useMemo(
-    () => monthTransactions.filter((t) => t.type === "expense" && t.nature === "variable" && t.status === "paid"),
-    [monthTransactions]
-  );
+  const { receiveCents, oweCents } = useMemo(() => computeMyPosition(groups), [groups]);
+  const netCents = receiveCents - oweCents;
   const isSample = storageMode === "local" && transactions.some((t) => t.id.startsWith("tx_seed_"));
+  const fullGroup = open?.kind === "split-full" ? groups.find((g) => g.id === open.groupId) : undefined;
+
+  let splitDetail = "Tudo acertado";
+  if (groups.length === 0) splitDetail = "Crie o primeiro grupo";
+  else if (netCents > 0) splitDetail = `Te devem ${formatBRL(netCents)}`;
+  else if (netCents < 0) splitDetail = `Você deve ${formatBRL(-netCents)}`;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <MonthSwitcher monthKey={monthKey} onChange={setMonthKey} />
-        <div className="flex gap-2">
-          <Link href="/scanner" className="btn-quiet flex-1 sm:flex-none">
-            <ScanLine className="h-4 w-4" /> Ler nota
-          </Link>
-          <button onClick={() => setModalOpen(true)} className="btn-primary flex-1 sm:flex-none">
-            <Plus className="h-4 w-4" /> Lançar
-          </button>
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="grid gap-6 xl:grid-cols-[6fr_9fr]">
+        <h1 className="sr-only">Início</h1>
+        <MonthBalance metrics={metrics} monthKey={monthKey} todayISO={todayISO} />
+        <div className="grid grid-cols-2 gap-4 sm:gap-6">
+          <TicketButton
+            title="Eu que pago"
+            detail={todayCents > 0 ? `Hoje, ${formatBRL(todayCents)}` : "Nada lançado hoje"}
+            onClick={() => setOpen({ kind: "expense" })}
+          />
+          <TicketButton
+            title="É pra rachar"
+            detail={splitDetail}
+            torn
+            onClick={() => setOpen(groups.length === 0 ? { kind: "new-group" } : { kind: "split" })}
+          />
         </div>
       </div>
 
       {isSample && (
-        <div className="flex flex-col gap-2 rounded-2xl bg-brand-tint px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-x-4 rounded-2xl bg-brand-tint px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p>Estes são dados de exemplo, para você conhecer o app.</p>
           <button
             onClick={() => {
@@ -70,60 +80,22 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <MonthBalance metrics={metrics} monthKey={monthKey} todayISO={todayISO} />
-
-      <div className="grid items-start gap-6 lg:grid-cols-5">
-        <div className="min-w-0 space-y-6 lg:col-span-3">
-          <BillsCard bills={bills} todayISO={todayISO} />
-          <QuickDailyExpenseCard monthKey={monthKey} dailyTransactions={dailyTransactions} />
-        </div>
-
-        <div className="min-w-0 space-y-6 lg:col-span-2">
-          {insights.length > 0 && (
-            <section>
-              <h2 className="card-title">Vale saber</h2>
-              <ul className="mt-2 divide-y divide-line border-y border-line">
-                {insights.map((insight) => {
-                  const Icon = insight.tone === "attention" ? ArrowUpRight : ArrowDownRight;
-                  return (
-                    <li key={insight.id} className="flex gap-3 py-3 text-sm">
-                      <Icon
-                        className={`mt-0.5 h-4 w-4 shrink-0 ${insight.tone === "attention" ? "text-outflow" : "text-inflow"}`}
-                        aria-hidden="true"
-                      />
-                      {insight.text}
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
-          <BudgetsCard budgets={budgets} elapsed={monthElapsed(monthKey, todayISO)} />
-
-          {groups.length > 0 && (
-            <Link href="/grupos" className="card block transition-colors duration-100 hover:border-brand">
-              <h2 className="card-title">Grupos</h2>
-              {position.oweCents === 0 && position.receiveCents === 0 ? (
-                <p className="mt-1 text-sm text-muted">Tudo acertado com todo mundo.</p>
-              ) : (
-                <dl className="mt-3 grid grid-cols-2 gap-4">
-                  <div>
-                    <dt className="text-sm text-muted">Te devem</dt>
-                    <dd className="text-xl font-bold text-inflow">{formatBRL(position.receiveCents)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-sm text-muted">Você deve</dt>
-                    <dd className="text-xl font-bold text-outflow">{formatBRL(position.oweCents)}</dd>
-                  </div>
-                </dl>
-              )}
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {modalOpen && <TransactionModal onClose={() => setModalOpen(false)} defaultMonthKey={monthKey} />}
+      {open?.kind === "expense" && (
+        <QuickExpenseDialog onClose={close} onMore={(draft) => setOpen({ kind: "expense-full", draft })} />
+      )}
+      {open?.kind === "expense-full" && <TransactionModal onClose={close} draft={open.draft} />}
+      {open?.kind === "split" && (
+        <QuickSplitDialog
+          initialGroupId={open.groupId}
+          onClose={close}
+          onNewGroup={() => setOpen({ kind: "new-group" })}
+          onMore={(groupId, draft) => setOpen({ kind: "split-full", groupId, draft })}
+        />
+      )}
+      {open?.kind === "split-full" && fullGroup && <ExpenseDialog group={fullGroup} onClose={close} draft={open.draft} />}
+      {open?.kind === "new-group" && (
+        <NewGroupDialog onClose={close} onCreated={(groupId) => setOpen({ kind: "split", groupId })} />
+      )}
     </div>
   );
 }

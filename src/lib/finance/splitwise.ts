@@ -30,6 +30,17 @@ export function membersFromNames(text: string): GroupMember[] {
 }
 
 /** Id da saída que guarda a parte da pessoa em um gasto: excluir o gasto acha a saída por aqui. */
+/** Conta que a pessoa pagou inteira, dividida por igual com o grupo todo. `null` se não há com quem dividir. */
+export function equalExpensePaidByMe(
+  group: SplitGroup,
+  input: Pick<GroupExpense, "id" | "title" | "amountCents" | "dateISO">
+): GroupExpense | null {
+  const me = group.members.find((m) => m.isCurrentUser);
+  if (!me || group.members.length < 2) return null;
+  const shares = splitEquallyCents(input.amountCents, group.members.map((m) => m.id));
+  return { ...input, paidByMemberId: me.id, splitMode: "equal", shares };
+}
+
 export const ownShareId = (expenseId: string) => `tx_${expenseId}`;
 
 /** Quanto da parte da pessoa no grupo ainda não está nas saídas dela. */

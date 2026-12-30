@@ -9,6 +9,7 @@ import {
 import { BillsCard } from "@/components/BillsCard";
 import { BudgetsCard } from "@/components/BudgetsCard";
 import { CashFlowCard } from "@/components/CashFlowCard";
+import { InsightsCard } from "@/components/InsightsCard";
 import { RecentTransactions } from "@/components/RecentTransactions";
 import { TransactionModal } from "@/components/TransactionModal";
 import { CHART, ChartCard, legendText, TOOLTIP, X_AXIS, Y_AXIS } from "@/components/ui/ChartCard";
@@ -18,7 +19,7 @@ import { RankedBars } from "@/components/ui/RankedBars";
 import { useFinance } from "@/context/FinanceContext";
 import { computeByCategory, computePeriodMetrics } from "@/lib/finance/analytics";
 import { comparePace, computeFixedVariable, computeSpendingPace } from "@/lib/finance/dashboards";
-import { computeBudgets, listBills, monthElapsed } from "@/lib/finance/insights";
+import { computeBudgets, computeInsights, listBills, monthElapsed } from "@/lib/finance/insights";
 import { cn, formatBRL, formatMonthLabel, getCurrentMonthKey, getTodayISO, shiftMonthKey } from "@/lib/utils";
 
 const RECENT = 6;
@@ -111,6 +112,7 @@ export default function EuQuePagoPage() {
           empty="Nenhuma saída neste mês."
         />
         <RecentTransactions transactions={recent} categories={categories} />
+        <InsightsCard insights={computeInsights(transactions, categories, monthKey, todayISO)} />
       </div>
 
       <ChartCard

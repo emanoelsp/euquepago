@@ -6,29 +6,30 @@ import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import { withDay, type EditScope } from "@/lib/finance/recurrence";
 import { cn, formatBRL, getTodayISO, parseBRLInputToCents } from "@/lib/utils";
-import type { Transaction, TransactionNature, TransactionType } from "@/types/finance";
+import type { EntryDraft, Transaction, TransactionNature, TransactionType } from "@/types/finance";
 
 interface Props {
   onClose: () => void;
   defaultMonthKey?: string;
   /** Com um lançamento, a janela edita em vez de criar. */
   transaction?: Transaction;
+  draft?: EntryDraft;
   onDelete?: () => void;
 }
 
 const DEFAULT_CATEGORY: Record<TransactionType, string> = { expense: "cat_diarias", income: "cat_salario" };
 const MONTH_OPTIONS = [3, 6, 12, 24];
 
-export function TransactionModal({ onClose, defaultMonthKey, transaction, onDelete }: Props) {
+export function TransactionModal({ onClose, defaultMonthKey, transaction, draft, onDelete }: Props) {
   const { categories, addVariableTransaction, addFixedTransactionSeries, updateTransaction, notify } = useFinance();
   const isEditing = transaction !== undefined;
   const isSeries = Boolean(transaction?.recurrenceId);
 
   const [type, setType] = useState<TransactionType>(transaction?.type ?? "expense");
   const [nature, setNature] = useState<TransactionNature>(transaction?.nature ?? "variable");
-  const [title, setTitle] = useState(transaction?.title ?? "");
+  const [title, setTitle] = useState(transaction?.title ?? draft?.title ?? "");
   const [amountInput, setAmountInput] = useState(
-    transaction ? (transaction.amountCents / 100).toFixed(2).replace(".", ",") : ""
+    transaction ? (transaction.amountCents / 100).toFixed(2).replace(".", ",") : (draft?.amountText ?? "")
   );
   const [dateISO, setDateISO] = useState(() => {
     if (transaction) return transaction.dateISO;
@@ -112,7 +113,7 @@ export function TransactionModal({ onClose, defaultMonthKey, transaction, onDele
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              autoFocus={!isEditing}
+              data-autofocus={isEditing ? undefined : true}
               required
               placeholder="0,00"
               value={amountInput}

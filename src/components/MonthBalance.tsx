@@ -1,6 +1,6 @@
 import { dailyAllowance } from "@/lib/finance/insights";
 import type { PeriodMetrics } from "@/lib/finance/analytics";
-import { formatBRL } from "@/lib/utils";
+import { cn, formatBRL, formatMonthLabel } from "@/lib/utils";
 
 interface Props {
   metrics: PeriodMetrics;
@@ -8,27 +8,21 @@ interface Props {
   todayISO: string;
 }
 
-/** Régua do mês: a barra inteira são as entradas, preenchida pelo que saiu, pelo que falta pagar e pela sobra. */
+/** A nota do mês: o que entrou, menos o que saiu, até a sobra. */
 export function MonthBalance({ metrics, monthKey, todayISO }: Props) {
   const { totalIncomeCents, totalExpenseCents, paidExpenseCents, pendingExpenseCents, pendingIncomeCents, balanceCents } = metrics;
   const allowance = dailyAllowance(balanceCents, monthKey, todayISO);
-  const scale = Math.max(totalIncomeCents, totalExpenseCents);
   const isShort = balanceCents < 0;
-
-  const parts = [
-    { label: "Pago", cents: paidExpenseCents, className: "bg-white/85" },
-    { label: "Falta pagar", cents: pendingExpenseCents, className: "bg-pending-bright" },
-    { label: "Sobra", cents: Math.max(0, balanceCents), className: "bg-inflow-bright" },
-  ];
+  const balance = formatBRL(Math.abs(balanceCents));
 
   let explanation = "Já contando as contas que ainda não foram pagas.";
   const expectedCents = balanceCents + pendingIncomeCents;
-  if (scale === 0 && pendingIncomeCents === 0) explanation = "Nenhum lançamento neste mês. Comece pelas suas entradas.";
+  if (totalIncomeCents + totalExpenseCents === 0 && pendingIncomeCents === 0) explanation = "Nenhum lançamento neste mês. Comece pelas suas entradas.";
   else if (isShort && pendingIncomeCents > 0) {
     explanation = `Falta receber ${formatBRL(pendingIncomeCents)}. Quando entrar, ${
       expectedCents < 0 ? "ainda faltam" : "sobram"
     } ${formatBRL(Math.abs(expectedCents))}.`;
-  } else if (isShort) explanation = "As saídas passaram das entradas. Veja abaixo o que dá para adiar ou cortar.";
+  } else if (isShort) explanation = "As saídas passaram das entradas. Veja em Eu que pago o que dá para adiar ou cortar.";
   else if (allowance) {
     explanation =
       allowance.daysLeft === 1
@@ -37,61 +31,40 @@ export function MonthBalance({ metrics, monthKey, todayISO }: Props) {
   }
 
   return (
-    <section aria-labelledby="balance-title" className="rounded-2xl bg-ink p-5 text-white sm:p-7">
-      <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
-        <div>
-          <h2 id="balance-title" className="font-medium text-white/80">
-            {!isShort ? "Sobra no mês" : pendingIncomeCents > 0 ? "Falta por enquanto" : "Falta no mês"}
-          </h2>
-          <p className="display mt-2 text-6xl text-paper sm:text-8xl">{formatBRL(Math.abs(balanceCents))}</p>
-          <p className="mt-3 max-w-[48ch] text-pretty text-sm text-white/80">{explanation}</p>
-        </div>
-        <dl className="grid shrink-0 grid-cols-2 gap-6 text-sm sm:gap-10">
-          <Total
-            label="Entradas"
-            cents={totalIncomeCents}
-            detail={
-              pendingIncomeCents > 0
-                ? `${formatBRL(pendingIncomeCents)} a receber`
-                : `${formatBRL(metrics.fixedIncomeCents)} fixas`
-            }
-          />
-          <Total
-            label="Saídas"
-            cents={totalExpenseCents}
-            detail={`${formatBRL(metrics.fixedExpenseCents)} fixas`}
-          />
-        </dl>
-      </div>
-
-      {scale > 0 && (
-        <>
-          <div className="mt-6 flex h-6 gap-0.5 overflow-hidden rounded-md bg-white/10" aria-hidden="true">
-            {parts.map((part) => (
-              <div key={part.label} className={part.className} style={{ width: `${(part.cents / scale) * 100}%` }} />
-            ))}
+    <section aria-labelledby="balance-title" className="note-shadow flex flex-col">
+      <div className="receipt flex flex-1 flex-col bg-white px-5 pb-8 pt-5 sm:px-7 sm:pb-10 sm:pt-7">
+        <h2 id="balance-title" className="display text-3xl first-letter:uppercase">
+          {formatMonthLabel(monthKey).split(" ")[0]}
+        </h2>
+        <dl className="mt-3 flex flex-1 flex-col">
+          <Line label="Entradas" value={formatBRL(totalIncomeCents)} />
+          <Line label="Saídas pagas" value={`${paidExpenseCents > 0 ? "− " : ""}${formatBRL(paidExpenseCents)}`} />
+          {pendingExpenseCents > 0 && <Line label="Falta pagar" value={`− ${formatBRL(pendingExpenseCents)}`} />}
+          <div className="mt-auto pt-3">
+            <dt className="border-t-2 border-dashed border-ink/40 pt-3 font-semibold">{!isShort ? "Sobra" : pendingIncomeCents > 0 ? "Falta por enquanto" : "Falta"}</dt>
+            <dd
+              key={balance}
+              className={cn(
+                "receipt-total display mt-1 text-5xl",
+                balance.length <= 12 && "min-[360px]:text-6xl",
+                isShort && "text-outflow"
+              )}
+            >
+              {balance}
+            </dd>
           </div>
-          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
-            {parts.map((part) => (
-              <li key={part.label} className="flex items-center gap-2">
-                <span className={`h-2.5 w-2.5 rounded-sm ${part.className}`} aria-hidden="true" />
-                <span className="text-white/80">{part.label}</span>
-                <span className="font-semibold">{formatBRL(part.cents)}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+        </dl>
+        <p className="mt-3 max-w-[48ch] text-pretty text-sm text-muted">{explanation}</p>
+      </div>
     </section>
   );
 }
 
-function Total({ label, cents, detail }: { label: string; cents: number; detail: string }) {
+function Line({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <dt className="text-white/80">{label}</dt>
-      <dd className="display mt-1 text-3xl">{formatBRL(cents)}</dd>
-      <dd className="mt-0.5 text-white/70">{detail}</dd>
+    <div className="flex justify-between gap-4 py-1">
+      <dt>{label}</dt>
+      <dd className="font-semibold">{value}</dd>
     </div>
   );
 }

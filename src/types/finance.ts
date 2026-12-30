@@ -123,3 +123,9 @@ export interface ReceiptOCRResult {
   amountBox?: FieldBox;
   dateBox?: FieldBox;
 }
+
+/** O que a pessoa já digitou no lançamento rápido, ao passar para o formulário completo. */
+export interface EntryDraft {
+  title: string;
+  amountText: string;
+}
