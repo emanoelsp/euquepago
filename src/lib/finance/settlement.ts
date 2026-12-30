@@ -9,6 +9,9 @@ export interface TransferStatus {
   payment?: GroupPayment;
 }
 
+const isSameTransfer = (a: SettlementTransfer, b: SettlementTransfer) =>
+  a.fromMemberId === b.fromMemberId && a.toMemberId === b.toMemberId && a.amountCents === b.amountCents;
+
 /** Quem paga quem: o plano congelado, se o racha fechou; senão, a conta do momento. */
 export function groupTransfers(group: SplitGroup): TransferStatus[] {
   if (!group.plan) {
@@ -17,7 +20,10 @@ export function groupTransfers(group: SplitGroup): TransferStatus[] {
   const payments = new Map(group.payments?.map((p) => [p.id, p]));
   return Object.entries(group.plan)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([id, transfer]) => ({ id, transfer, payment: payments.get(id) }));
+    .map(([id, transfer]) => {
+      const payment = payments.get(id);
+      return { id, transfer, payment: payment && isSameTransfer(payment, transfer) ? payment : undefined };
+    });
 }
 
 export function buildPlan(group: SplitGroup, newId: () => string): Record<string, SettlementTransfer> {

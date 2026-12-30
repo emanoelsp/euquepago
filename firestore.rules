@@ -274,6 +274,13 @@ service cloud.firestore {
           && (payment.status == 'pending' || payment.get('contested', false) == false);
       }
 
+      // Quem, para quem e quanto nunca mudam. Com o racha fechado, so se paga o que esta no plano.
+      function isExpectedTransfer(payment, id, before) {
+        let plan = resource.data.get('plan', {});
+        return (id in before ? isSameTransfer(payment, before[id]) : (resource.data.status == 'open' || id in plan))
+          && (!(id in plan) || isSameTransfer(payment, plan[id]));
+      }
+
       function isPaymentChange() {
         let id = request.resource.data.lastChange.id;
         let before = resource.data.paymentById;
@@ -281,7 +288,7 @@ service cloud.firestore {
         return after.diff(before).affectedKeys() == [id].toSet()
           && (id in after
             ? isValidPayment(after[id], id)
-              && (!(id in before) || isSameTransfer(after[id], before[id]))
+              && isExpectedTransfer(after[id], id, before)
               && (isReceiverSide(after[id]) || isPayerReceipt(after[id], id, before))
             : isReceiverSide(before[id])
               || (before[id].get('contested', false) == false
@@ -298,12 +305,25 @@ service cloud.firestore {
               && isOptionalText(after[myMemberId()], 'pixKey', 200)));
       }
 
+      // O dono cuida do grupo e do acesso. Nome e Pix de outra pessoa ele so apaga, ao tirar o acesso dela:
+      // trocar o Pix desviaria o dinheiro.
+      function isOwnerChange(changed) {
+        let after = request.resource.data;
+        let profiles = after.profiles.diff(resource.data.profiles).affectedKeys();
+        return isGroupOwner()
+          && changed.hasOnly(['name', 'description', 'members', 'memberEmails', 'memberIdByKey', 'profiles', 'status',
+            'plan'])
+          && after.memberIdByKey[request.auth.uid] == resource.data.memberIdByKey[request.auth.uid]
+          && !profiles.hasAny(after.profiles.keys())
+          && !profiles.hasAny(after.memberIdByKey.values());
+      }
+
       function isLeaving() {
         let after = request.resource.data;
         return resource.data.memberEmails.toSet().difference(after.memberEmails.toSet()) == [confirmedEmail()].toSet()
           && after.memberEmails.toSet().difference(resource.data.memberEmails.toSet()).size() == 0
           && after.memberIdByKey.diff(resource.data.memberIdByKey).affectedKeys() == [confirmedEmail()].toSet()
-          && isOwnProfileChange();
+          && (after.profiles == resource.data.profiles || isOwnProfileChange());
       }
 
       function isAllowedChange() {
@@ -312,8 +332,7 @@ service cloud.firestore {
           || (changed.hasOnly(['paymentById', 'lastChange']) && isPaymentChange())
           || (changed.hasOnly(['profiles']) && isOwnProfileChange())
           || (changed.hasOnly(['memberEmails', 'memberIdByKey', 'profiles']) && isLeaving())
-          || (isGroupOwner() && changed.hasOnly(['name', 'description', 'members', 'memberEmails', 'memberIdByKey',
-            'profiles', 'status', 'plan']))
+          || isOwnerChange(changed)
           // Converte o grupo antigo, que so o dono via.
           || (isGroupOwner() && !('memberIdByKey' in resource.data));
       }
@@ -323,7 +342,8 @@ service cloud.firestore {
       allow create: if isAuthenticated()
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid]
-        && isValidGroup();
+        && isValidGroup()
+        && request.resource.data.profiles.keys().hasOnly([request.resource.data.memberIdByKey[request.auth.uid]]);
 
       allow update: if isParticipant()
         && request.resource.data.ownerUid == resource.data.ownerUid

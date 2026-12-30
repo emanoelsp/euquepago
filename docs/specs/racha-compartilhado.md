@@ -39,13 +39,17 @@ O dono fecha o racha; cada devedor envia o comprovante de cada pagamento, e o ap
   com o motivo, e quem recebe decide.
 - Quem recebe diz que não recebeu: um novo comprovante não muda para pago sozinho.
 - Reabrir desfaz o plano; o que já foi pago continua contando no novo fechamento.
-- Grupo antigo (listas no documento) é convertido quando o dono abre o app.
+- Grupo antigo (listas no documento) é convertido quando o dono abre o app. Os e-mails anotados nele são
+  descartados: ninguém ganha acesso sem o dono escolher.
 
 ## Limites conhecidos
 
-- Comprovante pode ser falsificado, e a leitura é gravada pela conta de quem paga: "Pago" quer dizer "comprovante
+- Comprovante pode ser falsificado, e o resultado é gravado pela conta de quem paga, que com conhecimento técnico
+  consegue marcar "Pago" sem comprovante. "Pago" quer dizer "comprovante
   conferido", não dinheiro na conta. Por isso quem recebe sempre pode contestar.
 - Conta só do Facebook sem e-mail confirmado não vê grupos compartilhados.
+- Quem sabe o e-mail de alguém pode pôr a pessoa em um grupo sem ela aceitar; ela pode sair.
+- O dono controla o acesso: se tirar o de quem recebe, qualquer participante passa a confirmar por essa pessoa.
 - Ninguém recebe aviso fora do app ao ser adicionado.
 
 ## Depende de fora

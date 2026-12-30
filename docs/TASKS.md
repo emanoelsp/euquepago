@@ -20,6 +20,8 @@
 
 ### 2. Diferenças entre o produto e o código
 
+- [ ] Comprovante marcado como pago pelo servidor, não pela conta de quem paga (pede Admin SDK e a credencial dele)
+- [ ] Pedir que a pessoa aceite antes de o grupo aparecer para ela
 - [ ] Avisar por e-mail quem foi posto em um grupo (hoje o grupo só aparece quando a pessoa entra)
 - [ ] Ver o comprovante: hoje a imagem não é guardada; guardar pede Storage (plano pago) e prazo para apagar
 - [ ] Cota do leitor: ignorar pontos no endereço do Gmail, em `receiptKey()` e `receiptQuotaKey.ts`

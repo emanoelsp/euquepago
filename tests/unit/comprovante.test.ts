@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { buildPlan, canConfirm, groupNews, groupTransfers, paymentReceiptProblems } from "@/lib/finance/settlement";
 import { computeGroupSettlement, membersFromNames, splitEquallyCents } from "@/lib/finance/splitwise";
+import { fromGroupDoc, toGroupDoc } from "@/lib/storage/groupStore";
 import type { GroupPayment, PaymentReading, SplitGroup } from "@/types/finance";
 
 const grupo: SplitGroup = {
@@ -87,4 +88,24 @@ it("participante por e-mail já ganha acesso", () => {
     { id: "mem_2", name: "Bia", email: "bia@email.com" },
     { id: "mem_3", name: "a@b" },
   ]);
+});
+
+it("pagamento que não é o do plano não quita a linha", () => {
+  const payments = [{ id: "p1", ...devo, toMemberId: "caio", dateISO: "2027-01-10" }];
+  expect(groupTransfers({ ...grupo, plan: { p1: devo }, payments })[0].payment).toBeUndefined();
+});
+
+it("dado quebrado ou de participante que não existe fica de fora do grupo", () => {
+  const doc = toGroupDoc(grupo, "u-eu", "Eu");
+  const [hotel] = grupo.expenses;
+  const lido = fromGroupDoc({
+    ...doc,
+    members: [...doc.members, null, { id: "x", name: { a: 1 } }],
+    expenseById: { hotel, a: null, b: { ...hotel, title: {} }, c: { ...hotel, paidByMemberId: "fantasma" } },
+    paymentById: { a: 1, b: { id: "b", ...devo, toMemberId: "fantasma", dateISO: "2027-01-10" } },
+    profiles: { ana: { pixKey: 7 } },
+    plan: { t: devo, ruim: null },
+  }, { uid: "u-eu", email: null });
+  expect([lido.members.length, lido.expenses.length, lido.payments, Object.keys(lido.plan!)]).toEqual([3, 1, [], ["t"]]);
+  expect(lido.members[0].pixKey).toBe("123.456.789-09");
 });

@@ -5,7 +5,7 @@ import {
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { FIRESTORE_SETTINGS } from "@/lib/firebase/client";
 import {
-  addGroupMembersFirestore, createGroupFirestore, leaveGroupFirestore, setGroupExpenseFirestore, setGroupPaymentFirestore,
+  addGroupMembersFirestore, createGroupFirestore, leaveGroupFirestore, removeFromAllGroups, setGroupExpenseFirestore, setGroupPaymentFirestore,
   setGroupPlanFirestore, setGroupProfileFirestore, setMemberAccessFirestore, watchGroups,
 } from "@/lib/storage/groupStore";
 import type { GroupExpense, GroupPayment, SplitGroup } from "@/types/finance";
@@ -122,7 +122,9 @@ it("participante não mexe em acesso, dono, nome, fechamento nem apaga o grupo",
 });
 
 it("dono dá e tira acesso; quem saiu deixa de ver", async () => {
+  await setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { shareName: "Beatriz", pixKey: "bia@pix" });
   await setMemberAccessFirestore(conta("ana"), "g1", "m_bia", "bia@teste.com", null);
+  expect(JSON.stringify((await getDoc(g1(conta("ana")))).data())).not.toMatch(/bia@|Beatriz/);
   expect(await ver("bia")).toEqual([]);
   await addGroupMembersFirestore(conta("ana"), "g1", [{ id: "m_eva", name: "Eva", email: "eva@teste.com" }]);
   expect((await ver("eva"))[0].members.find((m) => m.isCurrentUser)?.id).toBe("m_eva");
@@ -142,6 +144,30 @@ it("cada um muda só o próprio Pix", async () => {
   await assertFails(setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { pixKey: "x".repeat(201) }));
 });
 
+it("dono não troca nem apaga o Pix de quem tem acesso, nem assume o lugar de outro", async () => {
+  const ana = conta("ana");
+  await setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { pixKey: "bia@pix" });
+  await assertFails(setGroupProfileFirestore(ana, "g1", "m_bia", { pixKey: "ana@pix" }));
+  await assertFails(updateDoc(g1(ana), "profiles", {}));
+  await assertFails(updateDoc(g1(ana), { name: "Praia 2", "profiles.m_bia.pixKey": "ana@pix" }));
+  await assertFails(updateDoc(g1(ana), "memberIdByKey.ana", "m_bia"));
+  await assertSucceeds(updateDoc(g1(ana), { name: "Praia 2" }));
+  await assertSucceeds(setGroupProfileFirestore(ana, "g1", "eu", { pixKey: "ana@pix" }));
+});
+
+it("grupo malfeito por outra conta não derruba os outros, e dá para sair dele", async () => {
+  const base = (await getDoc(g1(conta("ana")))).data()!;
+  for (const [id, alvo] of [["ruim1", 5], ["ruim2", ""]] as const) {
+    await setDoc(doc(conta("eva"), "groups", id), {
+      ...base, id, ownerUid: "eva", memberUids: ["eva"], memberEmails: ["bia@teste.com"], profiles: {},
+      memberIdByKey: { eva: "eu", "bia@teste.com": alvo }, members: [null, 3], paymentById: { x: null }, expenseById: { x: 1 },
+    });
+  }
+  expect((await ver("bia")).map((g) => g.id)).toEqual(["g1"]);
+  await removeFromAllGroups(conta("bia"), { uid: "bia", email: "bia@teste.com" });
+  expect((await getDocs(query(collection(conta("bia"), "groups"), where("memberEmails", "array-contains", "bia@teste.com")))).size).toBe(0);
+});
+
 it("racha fechado não recebe nem perde gasto; reaberto, recebe", async () => {
   await setGroupExpenseFirestore(conta("bia"), "bia", "g1", "a", gasto("a"));
   await fechar();
@@ -157,6 +183,9 @@ it("comprovante: só quem deve, com o racha fechado e o valor do plano", async (
   await assertFails(pagar("caio", pagamento("t1")));
   await assertFails(pagar("bia", pagamento("t1", { amountCents: 1 })));
   await assertFails(pagar("bia", pagamento("t1", { via: "manual" })));
+  // Trocar quem recebe por alguém sem acesso, ou inventar um pagamento fora do plano.
+  await assertFails(pagar("bia", pagamento("t1", { toMemberId: "m_dan", via: "manual" })));
+  await assertFails(pagar("bia", { ...pagamento("t1", { toMemberId: "m_dan", via: "manual" }), id: "fora" }));
   await assertSucceeds(pagar("bia", pagamento("t1", { status: "pending", reasons: ["valor"] })));
   await assertSucceeds(pagar("bia", pagamento("t1")));
   await assertSucceeds(pagar("caio", pagamento("t2")));
@@ -189,14 +218,16 @@ it("grupo antigo, em listas, é convertido pelo dono sem perder nada", async () 
   await seed(env, {
     "groups/velho": {
       id: "velho", name: "Casa", ownerUid: "leo", memberUids: ["leo"], createdAtISO: "2026-01-01", status: "open",
-      members: [{ id: "eu", name: "Você", isCurrentUser: true }, { id: "m1", name: "Rui" }],
-      expenses: [gasto("luz")], payments: [{ id: "p1", fromMemberId: "m1", toMemberId: "eu", amountCents: 5, dateISO: "2026-02-01" }],
+      members: [{ id: "eu", name: "Você", isCurrentUser: true }, { id: "m_bia", name: "Bia", email: "bia@teste.com" }],
+      expenses: [gasto("luz")], payments: [{ id: "p1", fromMemberId: "m_bia", toMemberId: "eu", amountCents: 5, dateISO: "2026-02-01" }],
     },
   });
   const parar = watchGroups(conta("leo"), { uid: "leo", email: "leo@teste.com" }, "Leo", () => {}, (e) => { throw e; });
   await expect.poll(async () => (await getDoc(doc(conta("leo"), "groups/velho"))).data()?.memberIdByKey).toEqual({ leo: "eu" });
   parar();
   const [g] = await ver("leo");
+  // O e-mail anotado antes de existir compartilhamento não vira acesso.
+  expect((await ver("bia")).map((v) => v.id)).toEqual(["g1"]);
   expect([g.members[0].name, g.expenses[0].id, g.payments?.[0].id]).toEqual(["Você", "luz", "p1"]);
 });
 
@@ -207,5 +238,6 @@ it("ninguém cria grupo em nome de outra conta, nem acesso fora da lista", async
   await assertFails(criar({ memberUids: ["caio", "ana"] }));
   await assertFails(criar({ memberIdByKey: { caio: "eu", ana: "m_bia" } }));
   await assertFails(criar({ segredo: 1 }));
+  await assertFails(criar({ profiles: { m_bia: { pixKey: "golpe@pix" } } }));
   await assertSucceeds(criar({}));
 });

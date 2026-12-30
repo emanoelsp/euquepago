@@ -53,11 +53,26 @@ export function toGroupDoc(group: SplitGroup, uid: string, ownerName: string): G
   };
 }
 
-/** Uma regra não confere o interior de uma lista: item quebrado por outra conta não pode derrubar a tela. */
-const isUsableExpense = (e: GroupExpense) =>
-  Number.isInteger(e?.amountCents) &&
+// As rules não conferem o interior de listas nem o conteúdo de um grupo novo, e qualquer conta pode pôr o e-mail de
+// alguém em um grupo: item quebrado ou de participante que não existe fica de fora, em vez de derrubar a tela.
+const isCents = (value: unknown) => Number.isInteger(value) && (value as number) >= 0;
+const areTexts = (...values: unknown[]) => values.every((v) => typeof v === "string");
+const areOptionalTexts = (...values: unknown[]) => values.every((v) => v === undefined || typeof v === "string");
+const isUsableMember = (m: GroupDoc["members"][number]) => areTexts(m?.id, m?.name) && areOptionalTexts(m.pixKey);
+const isUsableTransfer = (t: SettlementTransfer, ids: Set<string>) =>
+  isCents(t?.amountCents) && ids.has(t.fromMemberId) && ids.has(t.toMemberId);
+const isUsablePayment = (p: GroupPayment, ids: Set<string>) =>
+  isUsableTransfer(p, ids) &&
+  areTexts(p.id, p.dateISO) &&
+  areOptionalTexts(p.status, p.via, p.transactionId, p.byUid) &&
+  (p.reasons === undefined || (Array.isArray(p.reasons) && areTexts(...p.reasons)));
+const isUsableExpense = (e: GroupExpense, ids: Set<string>) =>
+  isCents(e?.amountCents) &&
+  areTexts(e.id, e.title, e.dateISO) &&
+  areOptionalTexts(e.notes, e.byUid) &&
+  ids.has(e.paidByMemberId) &&
   Array.isArray(e.shares) &&
-  e.shares.every((s) => typeof s?.memberId === "string" && Number.isInteger(s.amountCents) && s.amountCents >= 0);
+  e.shares.every((s) => isCents(s?.amountCents) && ids.has(s.memberId));
 
 /** O documento visto por uma pessoa: ela é "Você", e os outros aparecem pelo nome. */
 export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
@@ -70,20 +85,27 @@ export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
   };
   if (!data.memberIdByKey) {
     // Grupo antigo, em listas: só o dono tinha acesso, e "Você" era ele.
-    return { ...base, status: "open", members: data.members, expenses: data.expenses ?? [], payments: data.payments ?? [] };
+    // O e-mail era só anotação: quem estava lá não ganha acesso sem o dono escolher.
+    const members = (data.members as GroupMember[]).map((m) => ({ ...m, email: undefined }));
+    return { ...base, status: "open", members, expenses: data.expenses ?? [], payments: data.payments ?? [] };
   }
 
   const group = data as GroupDoc;
   const myId = group.memberIdByKey[viewer.uid] ?? (viewer.email ? group.memberIdByKey[viewer.email] : undefined);
   const emails = new Map(Object.entries(group.memberIdByKey).filter(([key]) => key !== group.ownerUid).map(([key, id]) => [id, key]));
   const ownerMemberId = group.memberIdByKey[group.ownerUid];
+  const members = group.members.filter(isUsableMember);
+  const ids = new Set(members.map((m) => m.id));
+  // O dono sempre vê o que criou, mesmo um grupo antigo sem ele na lista.
+  if (group.ownerUid !== viewer.uid && !ids.has(myId ?? "")) throw new Error("Grupo sem a pessoa que está olhando.");
   return {
     ...base,
     ownerMemberId,
     status: group.status,
-    plan: group.plan,
-    members: group.members.map((m): GroupMember => {
-      const profile = group.profiles[m.id];
+    plan: group.plan && Object.fromEntries(Object.entries(group.plan).filter(([, t]) => isUsableTransfer(t, ids))),
+    members: members.map((m): GroupMember => {
+      const saved = group.profiles[m.id];
+      const profile = areOptionalTexts(saved?.shareName, saved?.pixKey) ? saved : undefined;
       const isMe = m.id === myId;
       const shareName = profile?.shareName ?? (isMe ? m.name : undefined);
       return {
@@ -96,9 +118,19 @@ export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
         ...(isMe && { isCurrentUser: true }),
       };
     }),
-    expenses: Object.values(group.expenseById).filter(isUsableExpense),
-    payments: Object.values(group.paymentById),
+    expenses: Object.values(group.expenseById).filter((e) => isUsableExpense(e, ids)),
+    payments: Object.values(group.paymentById).filter((p) => isUsablePayment(p, ids)),
   };
+}
+
+/** Um grupo ilegível some da lista; os outros continuam. */
+function readGroup(data: DocumentData, viewer: Viewer): SplitGroup[] {
+  try {
+    return [fromGroupDoc(data, viewer)];
+  } catch (err) {
+    console.error("Grupo ilegível ignorado:", err);
+    return [];
+  }
 }
 
 const ownGroups = (db: Firestore, uid: string) => query(collection(db, "groups"), where("memberUids", "array-contains", uid));
@@ -131,13 +163,14 @@ export function watchGroups(
     onSnapshot(
       source,
       (snap) => {
-        results[i] = snap.docs.map((d) => fromGroupDoc(d.data(), viewer));
+        results[i] = snap.docs.flatMap((d) => readGroup(d.data(), viewer));
         emit();
         if (snap.metadata.fromCache) return;
         for (const d of snap.docs) {
           if (d.data().memberIdByKey || converting.has(d.id)) continue;
           converting.add(d.id);
-          setDoc(d.ref, toGroupDoc(fromGroupDoc(d.data(), viewer), viewer.uid, ownerName)).catch((err) =>
+          const [legacy] = readGroup(d.data(), viewer);
+          if (legacy) setDoc(d.ref, toGroupDoc(legacy, viewer.uid, ownerName)).catch((err) =>
             console.error("Erro ao converter grupo antigo:", err)
           );
         }
@@ -195,24 +228,28 @@ export async function addGroupMembersFirestore(db: Firestore, groupId: string, m
   );
 }
 
-/** Troca, dá ou tira (`next` nulo) o acesso de um participante. As duas gravações entram na fila em ordem. */
+/**
+ * Troca, dá ou tira (`next` nulo) o acesso de um participante. O nome e o Pix que a pessoa informou saem com o acesso.
+ * As duas gravações entram na fila em ordem.
+ */
 export async function setMemberAccessFirestore(
   db: Firestore, groupId: string, memberId: string, previous: string | null, next: string | null
 ) {
   const ref = groupRef(db, groupId);
   await Promise.all([
-    previous && updateDoc(ref, "memberEmails", arrayRemove(previous), new FieldPath("memberIdByKey", previous), deleteField()),
+    previous && leaveGroupFirestore(db, groupId, memberId, previous),
     next && updateDoc(ref, "memberEmails", arrayUnion(next), new FieldPath("memberIdByKey", next), memberId),
   ]);
 }
 
-/** Sai do grupo de outra pessoa: tira o e-mail, o nome e o Pix que ela mesma informou. */
+/** Tira do grupo o e-mail, o nome e o Pix que ela mesma informou. */
 export async function leaveGroupFirestore(db: Firestore, groupId: string, memberId: string, email: string) {
   await updateDoc(
     groupRef(db, groupId),
     "memberEmails", arrayRemove(email),
     new FieldPath("memberIdByKey", email), deleteField(),
-    new FieldPath("profiles", memberId), deleteField()
+    // Grupo malfeito por outra conta pode vir sem participante, e isso não pode impedir a saída.
+    ...(memberId && typeof memberId === "string" ? [new FieldPath("profiles", memberId), deleteField()] : [])
   );
 }
 

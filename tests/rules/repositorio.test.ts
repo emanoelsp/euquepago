@@ -142,7 +142,7 @@ it("as rules aceitam tudo que o app grava: fixos, variáveis, grupo com pagament
     ],
     groups: [{
       ...grupo,
-      payments: [{ id: "p1", fromMemberId: "a", toMemberId: "b", amountCents: 100, dateISO: "2026-12-05" }],
+      payments: [{ id: "p1", fromMemberId: grupo.members[1].id, toMemberId: grupo.members[0].id, amountCents: 100, dateISO: "2026-12-05" }],
     }],
   });
   const salvo = await loadFirestoreState(banco("ana"), "ana");
