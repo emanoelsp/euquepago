@@ -6,10 +6,8 @@
 
 ### 1. Corrigir antes de publicar
 
-- [ ] Publicar as `firestore.rules` do "Conferido, falta confirmar"
 - [ ] **Gemini (dono):** chave nova no `.env.local` (a atual foi recusada, `API_KEY_INVALID`) e teto de gasto na conta do
       Google AI, porque a cota é por pessoa e não há limite somando todas
-- [ ] **Hospedagem (dono):** importar o repositório na Vercel e cadastrar as variáveis do `.env.local`
 - [ ] **Login (dono):** autorizar o endereço final do site no Firebase
 - [ ] **Privacidade (dono):** nome do responsável e e-mail de contato, para escrever a política
 - [ ] Conferir login, gravação e e-mail de confirmação com contas reais no `euquepago-8a9a8`

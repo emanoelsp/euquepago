@@ -12,7 +12,8 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 
 ## Deploy
 
-- Produção: {confirmar: Vercel, a partir da `main`}. Push em outra branch só gera preview.
+- Produção: https://euquepago.vercel.app, na Vercel, a partir da `main`: todo push na `main` publica. Outra branch só gera
+  preview. O `vercel.json` fixa Next.js porque o projeto foi criado lá como "Other", o que dava 404 em tudo.
 - Commit e push na `main`: perguntar antes.
 - Firebase: projeto `euquepago-8a9a8`, na conta Gmail do dono. A conta padrão do CLI neste Mac é outra e não tem
   acesso: passe sempre `--account`.
