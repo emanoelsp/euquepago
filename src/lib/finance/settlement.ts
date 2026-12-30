@@ -1,3 +1,4 @@
+import { paymentState } from "@/lib/finance/paymentState";
 import { computeGroupSettlement } from "@/lib/finance/splitwise";
 import { formatBRL } from "@/lib/utils";
 import type { GroupPayment, PaymentReading, SettlementTransfer, SplitGroup } from "@/types/finance";
@@ -43,7 +44,7 @@ const words = (text: string) =>
   text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 const pixId = (key: string) => (key.includes("@") ? key.trim().toLowerCase() : key.replace(/[^a-z0-9]/gi, "").toLowerCase());
 
-/** O que impede marcar como pago; vazio = o comprovante bate com o pagamento. */
+/** O que não bate no comprovante; vazio = o comprovante bate com o pagamento. */
 export function paymentReceiptProblems(
   reading: PaymentReading,
   transfer: SettlementTransfer,
@@ -102,11 +103,13 @@ export function groupNews(previous: SplitGroup[], next: SplitGroup[], uid: strin
     const expense = group.expenses.find((e) => e.byUid && e.byUid !== uid && !old.expenses.some((o) => o.id === e.id));
     if (expense) return `Novo gasto em ${group.name}: ${expense.title}, ${formatBRL(expense.amountCents)}.`;
     const payment = group.payments?.find(
-      (p) => p.byUid && p.byUid !== uid && old.payments?.find((o) => o.id === p.id)?.status !== p.status
+      (p) => p.byUid && p.byUid !== uid && paymentState(old.payments?.find((o) => o.id === p.id)) !== paymentState(p)
     );
     if (payment) {
       const who = `${nameOf(payment.fromMemberId)} para ${nameOf(payment.toMemberId)}, ${formatBRL(payment.amountCents)}`;
-      return payment.status === "pending" ? `Pagamento em conferência: ${who}.` : `Pagamento confirmado: ${who}.`;
+      const state = paymentState(payment);
+      if (state === "paid") return `Pagamento confirmado: ${who}.`;
+      return state === "checked" ? `Comprovante conferido, falta confirmar: ${who}.` : `Pagamento pendente: ${who}.`;
     }
   }
   return null;

@@ -5,10 +5,18 @@ import { ArrowRight, Check, Clock, Send } from "lucide-react";
 import { PaymentProof } from "@/components/groups/PaymentProof";
 import { useFinance } from "@/context/FinanceContext";
 import { canConfirm, groupTransfers, type TransferStatus } from "@/lib/finance/settlement";
+import { paymentState } from "@/lib/finance/paymentState";
 import { formatBRL, generateId, getTodayISO } from "@/lib/utils";
 import type { SettlementTransfer, SplitGroup } from "@/types/finance";
 
 const LINK = "min-h-11 font-semibold underline-offset-4 hover:underline";
+
+const CHIP = {
+  unpaid: { label: "Falta pagar", className: "bg-line text-ink" },
+  review: { label: "Pendente", className: "bg-pending-tint text-pending" },
+  checked: { label: "Conferido, falta confirmar", className: "bg-brand-tint text-brand" },
+  paid: { label: "Pago", className: "bg-inflow-tint text-inflow" },
+};
 
 /** Quem paga quem. Com o racha fechado, cada linha diz se já foi pago, e quem deve envia o comprovante. */
 export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge: (transfer: SettlementTransfer) => void }) {
@@ -41,8 +49,9 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
         const { id, transfer: t, payment } = item;
         const from = names.get(t.fromMemberId);
         const to = names.get(t.toMemberId);
-        const isPaid = payment !== undefined && payment.status !== "pending";
-        const isPending = payment?.status === "pending";
+        const state = paymentState(payment);
+        const isPaid = state === "paid";
+        const isChecked = state === "checked";
         const iReceive = t.toMemberId === me?.id;
         const iPay = t.fromMemberId === me?.id;
         const receiverPix = group.members.find((m) => m.id === t.toMemberId)?.pixKey;
@@ -57,20 +66,25 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
               <span className="shrink-0">{formatBRL(t.amountCents)}</span>
             </div>
 
-            {iPay && !isPaid && (
+            {iPay && !isPaid && !isChecked && (
               <p className="mt-1 break-all text-muted">
                 {receiverPix ? <>Pix de {to}: <span className="select-all font-semibold text-ink">{receiverPix}</span></> : `${to} ainda não informou o Pix.`}
               </p>
             )}
             {group.plan && (
-              <p
-                className={`chip mt-2 ${isPaid ? "bg-inflow-tint text-inflow" : isPending ? "bg-pending-tint text-pending" : "bg-line text-ink"}`}
-              >
+              <p className={`chip mt-2 ${CHIP[state].className}`}>
                 {isPaid ? <Check className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
-                {isPaid ? (payment.via === "receipt" ? "Pago, comprovante conferido" : "Pago") : isPending ? "Pendente, em conferência" : "Falta pagar"}
+                {CHIP[state].label}
               </p>
             )}
-            {isPending && payment.reasons && (
+            {isChecked && (
+              <p className="mt-2 text-muted">
+                {iReceive
+                  ? `O comprovante de ${from} bate com o valor. Veja se o dinheiro caiu na sua conta antes de confirmar.`
+                  : `O comprovante bate com o valor. Só ${to} pode confirmar que recebeu.`}
+              </p>
+            )}
+            {state === "review" && payment?.reasons && (
               <ul className="mt-2 space-y-0.5 text-muted">
                 {payment.reasons.map((reason) => (
                   <li key={reason}>{reason}</li>
@@ -79,12 +93,12 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
             )}
 
             <div className="mt-1 flex flex-wrap items-center gap-x-4">
-              {iPay && id && user && !isPaid && (
+              {iPay && id && user && !isPaid && !isChecked && (
                 <div className="my-1.5 w-full">
                   <PaymentProof group={group} item={{ ...item, id }} />
                 </div>
               )}
-              {!iPay && !isPaid && (
+              {!iPay && !isPaid && !isChecked && (
                 <button
                   onClick={() => onCharge(t)}
                   aria-label={`Cobrar ${from} no WhatsApp`}

@@ -6,6 +6,7 @@
 
 ### 1. Corrigir antes de publicar
 
+- [ ] Publicar as `firestore.rules` do "Conferido, falta confirmar"
 - [ ] **Gemini (dono):** chave nova no `.env.local` (a atual foi recusada, `API_KEY_INVALID`) e teto de gasto na conta do
       Google AI, porque a cota é por pessoa e não há limite somando todas
 - [ ] **Hospedagem (dono):** importar o repositório na Vercel e cadastrar as variáveis do `.env.local`
@@ -20,7 +21,7 @@
 
 ### 2. Diferenças entre o produto e o código
 
-- [ ] Comprovante marcado como pago pelo servidor, não pela conta de quem paga (pede Admin SDK e a credencial dele)
+- [ ] "Conferido" gravado pelo servidor, não pela conta de quem paga (pede Admin SDK e a credencial dele)
 - [ ] Pedir que a pessoa aceite antes de o grupo aparecer para ela
 - [ ] Avisar por e-mail quem foi posto em um grupo (hoje o grupo só aparece quando a pessoa entra)
 - [ ] Ver o comprovante: hoje a imagem não é guardada; guardar pede Storage (plano pago) e prazo para apagar

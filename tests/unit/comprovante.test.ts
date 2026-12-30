@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { buildPlan, canConfirm, groupNews, groupTransfers, paymentReceiptProblems } from "@/lib/finance/settlement";
+import { paymentState } from "@/lib/finance/paymentState";
 import { computeGroupSettlement, membersFromNames, splitEquallyCents } from "@/lib/finance/splitwise";
 import { fromGroupDoc, toGroupDoc } from "@/lib/storage/groupStore";
 import type { GroupPayment, PaymentReading, SplitGroup } from "@/types/finance";
@@ -109,4 +110,13 @@ it("dado quebrado ou de participante que não existe fica de fora do grupo", () 
   }, { uid: "u-eu", email: null });
   expect([lido.members.length, lido.expenses.length, lido.payments, Object.keys(lido.plan!)]).toEqual([3, 1, [], ["t"]]);
   expect(lido.members[0].pixKey).toBe("123.456.789-09");
+});
+
+it("comprovante que bate fica conferido até quem recebe confirmar, e avisa quem recebe", () => {
+  const p: GroupPayment = { id: "p", ...devo, dateISO: "2027-01-10", status: "pending", via: "receipt", byUid: "u-eu" };
+  expect([undefined, { ...p, reasons: ["valor"] }, p, { ...p, contested: true }, { ...p, status: "paid" as const }].map(paymentState))
+    .toEqual(["unpaid", "review", "checked", "review", "paid"]);
+  const com = (pagamento: GroupPayment) => ({ ...grupo, payments: [pagamento] });
+  expect(groupNews([com({ ...p, reasons: ["valor"] })], [com(p)], "u-ana")).toMatch(/conferido, falta confirmar/);
+  expect(computeGroupSettlement(grupo.members, grupo.expenses, [p]).netBalances.eu).toBe(-3000);
 });

@@ -8,6 +8,13 @@ import { formatBRL, formatMonthLabel } from "@/lib/utils";
 import type { SplitGroup } from "@/types/finance";
 
 /** Gastos e pagamentos por mês. À direita, sempre o efeito de cada um no bolso da própria pessoa. */
+const PAYMENT_LABEL = {
+  unpaid: "Pagamento",
+  review: "Pagamento pendente",
+  checked: "Pagamento conferido, falta confirmar",
+  paid: "Pagamento",
+};
+
 export function GroupActivity({ group }: { group: SplitGroup }) {
   const { user, removeGroupExpense, removeGroupPayment } = useFinance();
   const isOwner = !group.ownerUid || group.ownerUid === user?.uid;
@@ -63,7 +70,7 @@ export function GroupActivity({ group }: { group: SplitGroup }) {
                     <p className="break-words font-medium leading-snug">{title}</p>
                     <p className="text-sm text-muted">
                       {isPayment
-                        ? item.isPending ? "Pagamento em conferência" : "Pagamento"
+                        ? PAYMENT_LABEL[item.state]
                         : `${names.get(item.payerId) ?? "Alguém"} pagou ${formatBRL(item.amountCents)}`}
                     </p>
                   </div>

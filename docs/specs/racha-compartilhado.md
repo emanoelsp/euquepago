@@ -1,7 +1,8 @@
 # Racha compartilhado em tempo real (pedido de 2026-12-29)
 
 Quem é adicionado a um grupo pelo e-mail vê o grupo na própria conta, com gastos e pagamentos atualizados na hora.
-O dono fecha o racha; cada devedor envia o comprovante de cada pagamento, e o app marca como pago ou deixa pendente.
+O dono fecha o racha; cada devedor envia o comprovante de cada pagamento, e o app marca como conferido ou
+pendente. Quem recebe confirma, e aí fica pago.
 
 ## Etapas
 
@@ -37,16 +38,16 @@ O dono fecha o racha; cada devedor envia o comprovante de cada pagamento, e o ap
 
 - Comprovante repetido no grupo, valor diferente, Pix agendado, data fora do período, nome que não bate: fica pendente,
   com o motivo, e quem recebe decide.
-- Quem recebe diz que não recebeu: um novo comprovante não muda para pago sozinho.
+- Comprovante que bate: "Conferido, falta confirmar". Se quem recebe não tem acesso ao grupo, já fica pago.
+- Quem recebe diz que não recebeu: um novo comprovante continua pendente até essa pessoa confirmar.
 - Reabrir desfaz o plano; o que já foi pago continua contando no novo fechamento.
 - Grupo antigo (listas no documento) é convertido quando o dono abre o app. Os e-mails anotados nele são
   descartados: ninguém ganha acesso sem o dono escolher.
 
 ## Limites conhecidos
 
-- Comprovante pode ser falsificado, e o resultado é gravado pela conta de quem paga, que com conhecimento técnico
-  consegue marcar "Pago" sem comprovante. "Pago" quer dizer "comprovante
-  conferido", não dinheiro na conta. Por isso quem recebe sempre pode contestar.
+- Comprovante pode ser falsificado, e "Conferido" é gravado pela conta de quem paga: a tela pede para quem recebe olhar
+  o banco antes de confirmar. "Pago" só depois disso.
 - Conta só do Facebook sem e-mail confirmado não vê grupos compartilhados.
 - Quem sabe o e-mail de alguém pode pôr a pessoa em um grupo sem ela aceitar; ela pode sair.
 - O dono controla o acesso: se tirar o de quem recebe, qualquer participante passa a confirmar por essa pessoa.
@@ -60,3 +61,4 @@ O dono fecha o racha; cada devedor envia o comprovante de cada pagamento, e o ap
 
 - 2026-12-29: a imagem do comprovante não é guardada (tem CPF e dados de banco). Ficam o código da transação e o
   motivo da pendência. Proposta da implementação, a confirmar com o dono.
+- 2026-12-29: "Pago" só com a confirmação de quem recebe; o comprovante aprovado sozinho não quita (decisão do dono).

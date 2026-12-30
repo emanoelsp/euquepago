@@ -187,13 +187,17 @@ it("comprovante: só quem deve, com o racha fechado e o valor do plano", async (
   await assertFails(pagar("bia", pagamento("t1", { toMemberId: "m_dan", via: "manual" })));
   await assertFails(pagar("bia", { ...pagamento("t1", { toMemberId: "m_dan", via: "manual" }), id: "fora" }));
   await assertSucceeds(pagar("bia", pagamento("t1", { status: "pending", reasons: ["valor"] })));
-  await assertSucceeds(pagar("bia", pagamento("t1")));
-  await assertSucceeds(pagar("caio", pagamento("t2")));
+  await assertSucceeds(pagar("bia", pagamento("t1", { status: "pending" })));
+  // Ninguém quita a própria dívida, nem depois de o comprovante ser conferido.
+  await assertFails(pagar("bia", pagamento("t1")));
+  await assertFails(pagar("caio", pagamento("t2")));
+  await assertSucceeds(pagar("ana", pagamento("t1", { via: "manual" })));
+  await assertFails(setGroupPaymentFirestore(conta("bia"), "bia", "g1", "t1", null));
 });
 
 it("quem recebe confirma e contesta; contestado, quem deve não volta para pago nem apaga", async () => {
   await fechar();
-  await pagar("bia", pagamento("t1"));
+  await pagar("bia", pagamento("t1", { status: "pending" }));
   await assertSucceeds(pagar("ana", pagamento("t1", { status: "pending", contested: true })));
   await assertFails(pagar("bia", pagamento("t1")));
   await assertFails(pagar("bia", pagamento("t1", { contested: true })));
@@ -212,6 +216,7 @@ it("o dono devedor também não confirma por quem recebe", async () => {
 it("por quem não usa o app, qualquer participante marca como pago", async () => {
   await fechar();
   await assertSucceeds(pagar("caio", pagamento("t3", { via: "manual" })));
+  await assertSucceeds(pagar("bia", pagamento("t3")));
 });
 
 it("grupo antigo, em listas, é convertido pelo dono sem perder nada", async () => {

@@ -39,7 +39,9 @@ export function PaymentProof({ group, item }: { group: SplitGroup; item: Transfe
       const proof = isReaderDown ? null : (data as PaymentReading);
       const reasons = proof ? paymentReceiptProblems(proof, transfer, group, getTodayISO()) : [READER_DOWN];
       if (payment?.contested) reasons.unshift("Quem recebe tinha dito que não recebeu.");
-      const isPaid = reasons.length === 0;
+      const isChecked = reasons.length === 0;
+      // Sem acesso ao grupo, quem recebe não tem como confirmar: vale a conferência.
+      const isPaid = isChecked && !receiver?.hasAccess;
       saveGroupPayment(group.id, {
         id,
         ...transfer,
@@ -47,14 +49,16 @@ export function PaymentProof({ group, item }: { group: SplitGroup; item: Transfe
         status: isPaid ? "paid" : "pending",
         via: "receipt",
         contested: payment?.contested,
-        reasons: isPaid ? undefined : reasons.slice(0, 6),
+        reasons: isChecked ? undefined : reasons.slice(0, 6),
         transactionId: proof?.transactionId || undefined,
       });
       notify({
         tone: "success",
         text: isPaid
           ? `Comprovante conferido: ${formatBRL(transfer.amountCents)} para ${receiver?.name}, pago.`
-          : `Comprovante enviado. Fica pendente até ${receiver?.name} confirmar.`,
+          : isChecked
+            ? `Comprovante conferido. Falta ${receiver?.name} confirmar que recebeu.`
+            : `Comprovante enviado. Fica pendente até ${receiver?.name} confirmar.`,
       });
     } catch (err) {
       setError(err instanceof TypeError ? "Sem conexão para enviar o comprovante." : (err as Error).message);

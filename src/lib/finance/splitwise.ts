@@ -1,3 +1,4 @@
+import { paymentState, type PaymentState } from "@/lib/finance/paymentState";
 import { APP_NAME } from "@/lib/brand";
 import { formatBRL } from "@/lib/utils";
 import type {
@@ -141,7 +142,7 @@ export function computeGroupSettlement(
 
 export type GroupActivityItem = { id: string; dateISO: string; amountCents: number } & (
   | { kind: "expense"; title: string; payerId: string; /** > 0 a pessoa recebe, < 0 ela deve. */ myEffectCents: number }
-  | { kind: "payment"; fromId: string; toId: string; isPending: boolean }
+  | { kind: "payment"; fromId: string; toId: string; state: PaymentState }
 );
 
 /** Gastos e pagamentos do mais novo para o mais antigo, separados por mês. */
@@ -165,7 +166,7 @@ export function groupActivity(group: SplitGroup): { monthKey: string; items: Gro
       amountCents: p.amountCents,
       fromId: p.fromMemberId,
       toId: p.toMemberId,
-      isPending: p.status === "pending",
+      state: paymentState(p),
     })),
   ].sort((a, b) => b.dateISO.localeCompare(a.dateISO));
 

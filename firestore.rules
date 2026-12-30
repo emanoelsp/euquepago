@@ -264,14 +264,15 @@ service cloud.firestore {
           || !(payment.toMemberId in resource.data.memberIdByKey.values());
       }
 
-      // Quem deve envia o comprovante do que esta no plano. Pago ou contestado, so quem recebe muda.
+      // Quem deve envia o comprovante do que esta no plano. Pago, so quem recebe marca:
+      // ninguem quita a propria divida.
       function isPayerReceipt(payment, id, before) {
         return myMemberId() == payment.fromMemberId
           && payment.via == 'receipt'
           && payment.get('contested', false) == (id in before && before[id].get('contested', false))
           && isSameTransfer(payment, resource.data.plan[id])
           && (!(id in before) || before[id].get('status', 'paid') == 'pending')
-          && (payment.status == 'pending' || payment.get('contested', false) == false);
+          && payment.status == 'pending';
       }
 
       // Quem, para quem e quanto nunca mudam. Com o racha fechado, so se paga o que esta no plano.
