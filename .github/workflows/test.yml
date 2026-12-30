@@ -23,5 +23,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm install -g firebase-tools
+      # A 16 exige Java 25. Versão fixa, igual à usada no desenvolvimento.
+      - run: npm install -g firebase-tools@15.8.0
       - run: npm run test:rules
