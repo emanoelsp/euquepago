@@ -1,13 +1,13 @@
 import {
-  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, FieldPath, getDocs, getDocsFromServer, onSnapshot, query, setDoc,
-  updateDoc, where, type DocumentData, type Firestore,
+  arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, FieldPath, getDocFromServer, getDocs, getDocsFromServer,
+  onSnapshot, query, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentData, type Firestore,
 } from "firebase/firestore";
 import type { GroupExpense, GroupMember, GroupPayment, SettlementTransfer, SplitGroup } from "@/types/finance";
 
-/** Quem está olhando. O e-mail só vem se foi confirmado: é ele que dá acesso aos grupos dos outros. */
+/** Quem está olhando. Só contato confirmado, o e-mail antes do celular: é ele que dá acesso aos grupos dos outros. */
 export interface Viewer {
   uid: string;
-  email: string | null;
+  contacts: string[];
 }
 
 interface GroupDoc {
@@ -19,20 +19,23 @@ interface GroupDoc {
   createdAtISO: string;
   status: SplitGroup["status"];
   members: { id: string; name: string; pixKey?: string }[];
+  /** E-mails e celulares; o nome é de quando só havia e-mail. */
   memberEmails: string[];
   memberIdByKey: Record<string, string>;
   profiles: Record<string, { shareName?: string; pixKey?: string }>;
   expenseById: Record<string, GroupExpense>;
   paymentById: Record<string, GroupPayment>;
   plan?: Record<string, SettlementTransfer>;
+  pendingByKey?: Record<string, string>;
+  invite?: { id: string; expiresAt: Timestamp };
 }
 
-export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 const groupRef = (db: Firestore, groupId: string) => doc(db, "groups", groupId);
+const inviteRef = (db: Firestore, inviteId: string) => doc(db, "groupInvites", inviteId);
 
 export function toGroupDoc(group: SplitGroup, uid: string, ownerName: string): GroupDoc {
   const me = group.members.find((m) => m.isCurrentUser);
-  const byEmail = new Map(group.members.filter((m) => m.email && m !== me).map((m) => [normalizeEmail(m.email!), m.id]));
+  const byContact = new Map(group.members.flatMap((m) => (m.contact && m !== me ? [[m.contact, m.id]] : [])));
   return {
     id: group.id,
     name: group.name,
@@ -44,8 +47,9 @@ export function toGroupDoc(group: SplitGroup, uid: string, ownerName: string): G
     members: group.members.map((m) =>
       m === me ? { id: m.id, name: m.shareName || ownerName } : { id: m.id, name: m.name, pixKey: m.pixKey }
     ),
-    memberEmails: [...byEmail.keys()],
-    memberIdByKey: { ...Object.fromEntries(byEmail), [uid]: me?.id ?? "" },
+    memberEmails: [...byContact.keys()],
+    pendingByKey: Object.fromEntries(byContact),
+    memberIdByKey: { ...Object.fromEntries(byContact), [uid]: me?.id ?? "" },
     profiles: me ? { [me.id]: { shareName: me.shareName || undefined, pixKey: me.pixKey || undefined } } : {},
     expenseById: Object.fromEntries(group.expenses.map((e) => [e.id, e])),
     paymentById: Object.fromEntries((group.payments ?? []).map((p) => [p.id, p])),
@@ -91,13 +95,17 @@ export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
   if (!data.memberIdByKey) {
     // Grupo antigo, em listas: só o dono tinha acesso, e "Você" era ele.
     // O e-mail era só anotação: quem estava lá não ganha acesso sem o dono escolher.
-    const members = (data.members as GroupMember[]).map((m) => ({ ...m, email: undefined }));
+    const members = (data.members as GroupMember[]).map((m) => ({ ...m, contact: undefined }));
     return { ...base, status: "open", members, expenses: data.expenses ?? [], payments: data.payments ?? [] };
   }
 
   const group = data as GroupDoc;
-  const myId = group.memberIdByKey[viewer.uid] ?? (viewer.email ? group.memberIdByKey[viewer.email] : undefined);
-  const emails = new Map(Object.entries(group.memberIdByKey).filter(([key]) => key !== group.ownerUid).map(([key, id]) => [id, key]));
+  const myKey = [viewer.uid, ...viewer.contacts].find((key) => key in group.memberIdByKey) ?? "";
+  const myId = group.memberIdByKey[myKey];
+  const pending = group.pendingByKey ?? {};
+  // Dois contatos no mesmo participante: o Pix de um apareceria como se fosse do outro.
+  if (Object.entries(group.memberIdByKey).some(([key, id]) => id === myId && key !== myKey)) throw new Error("Participante repetido.");
+  const contacts = new Map(Object.entries(group.memberIdByKey).filter(([key]) => key !== group.ownerUid).map(([key, id]) => [id, key]));
   const ownerMemberId = group.memberIdByKey[group.ownerUid];
   const members = group.members.filter(isUsableMember);
   const ids = new Set(members.map((m) => m.id));
@@ -106,21 +114,28 @@ export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
   return {
     ...base,
     ownerMemberId,
+    ...(myKey in pending && { isInvite: true }),
+    ...(group.invite?.expiresAt instanceof Timestamp && {
+      invite: { id: group.invite.id, expiresAtISO: group.invite.expiresAt.toDate().toISOString() },
+    }),
     status: group.status,
     plan: group.plan && Object.fromEntries(Object.entries(group.plan).filter(([, t]) => isUsableTransfer(t, ids))),
     members: members.map((m): GroupMember => {
       const saved = group.profiles[m.id];
       const profile = areOptionalTexts(saved?.shareName, saved?.pixKey) ? saved : undefined;
       const isMe = m.id === myId;
+      const contact = isMe && myKey !== viewer.uid ? myKey : contacts.get(m.id);
+      const isPending = contact !== undefined && contact in pending;
       const shareName = profile?.shareName ?? (isMe ? m.name : undefined);
       return {
         id: m.id,
         name: isMe ? "Você" : (shareName ?? m.name),
         shareName,
-        // O Pix da própria pessoa só vale se foi ela que informou: o dono do grupo poderia pôr a chave dele no lugar.
-        pixKey: profile?.pixKey ?? (isMe ? undefined : m.pixKey),
-        email: emails.get(m.id),
-        hasAccess: emails.has(m.id) || m.id === ownerMemberId,
+        // Quem entrou informa o próprio Pix. O que o dono anotou só vale para quem não entrou: ele poderia pôr o dele.
+        pixKey: profile?.pixKey ?? (isMe || (contact !== undefined && !isPending) ? undefined : m.pixKey),
+        contact,
+        ...(isPending && { isPending }),
+        hasAccess: (contact !== undefined && !isPending) || m.id === ownerMemberId,
         ...(isMe && { isCurrentUser: true }),
       };
     }),
@@ -140,23 +155,23 @@ function readGroup(data: DocumentData, viewer: Viewer): SplitGroup[] {
 }
 
 const ownGroups = (db: Firestore, uid: string) => query(collection(db, "groups"), where("memberUids", "array-contains", uid));
-const sharedGroups = (db: Firestore, email: string) =>
-  query(collection(db, "groups"), where("memberEmails", "array-contains", email));
+const sharedGroups = (db: Firestore, contact: string) =>
+  query(collection(db, "groups"), where("memberEmails", "array-contains", contact));
 const newestFirst = (a: SplitGroup, b: SplitGroup) => b.createdAtISO.localeCompare(a.createdAtISO) || a.id.localeCompare(b.id);
 
 /**
- * Acompanha os grupos da pessoa e os que dividem com ela. `onGroups` só é chamado quando as duas buscas
- * responderam, para a tela não mostrar metade.
+ * Acompanha os grupos da pessoa e os que dividem com ela. `onGroups` só é chamado quando todas as buscas
+ * responderam, para a tela não mostrar metade. Convite ainda não aceito vem junto, com `isInvite`.
  */
 export function watchGroups(
   db: Firestore,
   viewer: Viewer,
   ownerName: string,
   onGroups: (groups: SplitGroup[]) => void,
-  /** Sem os grupos dos outros, o resto segue: `isShared` diz qual das duas buscas falhou. */
+  /** Sem os grupos dos outros, o resto segue: `isShared` diz qual busca falhou. */
   onError: (error: Error, isShared: boolean) => void
 ): () => void {
-  const sources = [ownGroups(db, viewer.uid), ...(viewer.email ? [sharedGroups(db, viewer.email)] : [])];
+  const sources = [ownGroups(db, viewer.uid), ...viewer.contacts.map((contact) => sharedGroups(db, contact))];
   const results: (SplitGroup[] | undefined)[] = sources.map(() => undefined);
   const converting = new Set<string>();
 
@@ -196,7 +211,8 @@ export async function createGroupFirestore(db: Firestore, uid: string, ownerName
   await setDoc(groupRef(db, group.id), toGroupDoc(group, uid, ownerName));
 }
 
-export async function deleteGroupFirestore(db: Firestore, groupId: string) {
+export async function deleteGroupFirestore(db: Firestore, groupId: string, inviteId?: string) {
+  if (inviteId) await deleteDoc(inviteRef(db, inviteId));
   await deleteDoc(groupRef(db, groupId));
 }
 
@@ -225,37 +241,114 @@ export async function setGroupPaymentFirestore(
 
 /** Tudo em uma gravação: sem internet, uma segunda esperaria a primeira e se perderia ao fechar o app. */
 export async function addGroupMembersFirestore(db: Firestore, groupId: string, members: GroupMember[]) {
-  const invited = members.flatMap((m) => (m.email ? [{ id: m.id, email: normalizeEmail(m.email) }] : []));
-  const access = invited.flatMap(({ id, email }) => [new FieldPath("memberIdByKey", email), id]);
+  const invited = members.flatMap(({ id, contact }) => (contact ? [{ id, contact }] : []));
+  const access = invited.flatMap(({ id, contact }) => [
+    new FieldPath("memberIdByKey", contact), id, new FieldPath("pendingByKey", contact), id,
+  ]);
   await updateDoc(
     groupRef(db, groupId),
     "members", arrayUnion(...members.map(({ id, name, pixKey }) => ({ id, name, ...(pixKey && { pixKey }) }))),
-    ...(invited.length > 0 ? ["memberEmails", arrayUnion(...invited.map((m) => m.email)), ...access] : [])
+    ...(invited.length > 0 ? ["memberEmails", arrayUnion(...invited.map((m) => m.contact)), ...access] : [])
   );
 }
 
-/**
- * Troca, dá ou tira (`next` nulo) o acesso de um participante. O nome e o Pix que a pessoa informou saem com o acesso.
- * As duas gravações entram na fila em ordem.
- */
+/** Troca, chama ou tira (`next` nulo) um participante. Quem sai leva o nome e o Pix, e o link do grupo deixa de valer. */
 export async function setMemberAccessFirestore(
   db: Firestore, groupId: string, memberId: string, previous: string | null, next: string | null
 ) {
   const ref = groupRef(db, groupId);
+  // As duas gravações entram na fila em ordem.
   await Promise.all([
-    previous && leaveGroupFirestore(db, groupId, memberId, previous),
-    next && updateDoc(ref, "memberEmails", arrayUnion(next), new FieldPath("memberIdByKey", next), memberId),
+    previous && removeContact(db, groupId, memberId, previous, ["invite", deleteField()]),
+    next &&
+      updateDoc(
+        ref, "memberEmails", arrayUnion(next),
+        new FieldPath("memberIdByKey", next), memberId, new FieldPath("pendingByKey", next), memberId
+      ),
   ]);
 }
 
-/** Tira do grupo o e-mail, o nome e o Pix que ela mesma informou. */
-export async function leaveGroupFirestore(db: Firestore, groupId: string, memberId: string, email: string) {
-  // `async` porque o SDK lança campo inválido na hora, sem promessa.
+export async function acceptInviteFirestore(db: Firestore, groupId: string, contact: string) {
+  await updateDoc(groupRef(db, groupId), new FieldPath("pendingByKey", contact), deleteField());
+}
+
+/** Liga um link novo ao grupo, ou atualiza a lista de nomes do que já vale. */
+export async function saveInviteFirestore(
+  db: Firestore, uid: string, group: SplitGroup, invite: { id: string; expiresAtISO: string }, inviterName: string
+) {
+  const batch = writeBatch(db);
+  const expiresAt = Timestamp.fromDate(new Date(invite.expiresAtISO));
+  const free = group.members.filter((m) => !m.isCurrentUser && !m.contact && m.id !== group.ownerMemberId);
+  batch.update(groupRef(db, group.id), { invite: { id: invite.id, expiresAt } });
+  batch.set(inviteRef(db, invite.id), {
+    groupId: group.id,
+    ownerUid: uid,
+    groupName: group.name,
+    inviterName,
+    people: Object.fromEntries(free.map((m) => [m.id, m.name])),
+    expiresAt,
+  });
+  if (group.invite && group.invite.id !== invite.id) batch.delete(inviteRef(db, group.invite.id));
+  await batch.commit();
+}
+
+export interface GroupInvite {
+  id: string;
+  groupId: string;
+  groupName: string;
+  inviterName: string;
+  /** Quem o dono já pôs no grupo e ainda não entrou. */
+  people: { id: string; name: string }[];
+}
+
+/** `null` = link vencido, trocado ou que nunca existiu. Falta de internet dá erro. */
+export async function readInviteFirestore(db: Firestore, id: string): Promise<GroupInvite | null> {
+  if (!/^[a-f0-9]{32}$/.test(id)) return null;
+  try {
+    const data = (await getDocFromServer(inviteRef(db, id))).data();
+    if (!data) return null;
+    const people = Object.entries(data.people as Record<string, unknown>).flatMap(([personId, name]) =>
+      typeof name === "string" ? [{ id: personId, name }] : []
+    );
+    return { id, groupId: data.groupId, groupName: data.groupName, inviterName: data.inviterName, people };
+  } catch (err) {
+    if ((err as { code?: string })?.code === "permission-denied") return null;
+    throw err;
+  }
+}
+
+/** Entra pelo link: assumindo um nome da lista ou como pessoa nova. */
+export async function joinGroupFirestore(
+  db: Firestore, viewer: Viewer, invite: GroupInvite, who: { memberId: string } | { name: string }
+) {
+  const [contact] = viewer.contacts;
+  const memberId = "memberId" in who ? who.memberId : `mem_${viewer.uid}`;
+  const proof = doc(db, "groupInvites", invite.id, "joins", viewer.uid);
+  const batch = writeBatch(db);
+  batch.set(proof, {});
+  batch.update(
+    groupRef(db, invite.groupId),
+    "memberEmails", arrayUnion(contact),
+    new FieldPath("memberIdByKey", contact), memberId,
+    ...("name" in who ? ["members", arrayUnion({ id: memberId, name: who.name })] : [])
+  );
+  await batch.commit();
+  await deleteDoc(proof).catch((err) => console.error("Erro ao apagar a prova do convite:", err));
+}
+
+/** Tira do grupo o contato, o nome e o Pix que a pessoa informou. Serve também para recusar um convite. */
+export const leaveGroupFirestore = (db: Firestore, groupId: string, memberId: string, contact: string) =>
+  removeContact(db, groupId, memberId, contact);
+
+// `async` porque o SDK lança campo inválido na hora, sem promessa.
+async function removeContact(db: Firestore, groupId: string, memberId: string, contact: string, extra: unknown[] = []) {
   const leave = async (...profile: unknown[]) =>
     updateDoc(
       groupRef(db, groupId),
-      "memberEmails", arrayRemove(email),
-      new FieldPath("memberIdByKey", email), deleteField(),
+      "memberEmails", arrayRemove(contact),
+      new FieldPath("memberIdByKey", contact), deleteField(),
+      new FieldPath("pendingByKey", contact), deleteField(),
+      ...extra,
       ...profile
     );
   // Grupo malfeito por outra conta pode ter um participante que o Firestore não aceita como campo ("__x__", vazio).
@@ -284,16 +377,19 @@ export async function restoreGroupsFirestore(db: Firestore, uid: string, ownerNa
     // O id da cópia pode pertencer ao grupo de outra conta: nesse caso o grupo volta com id próprio.
     const id = `${group.id}_${uid}`;
     if (existing.has(group.id) || existing.has(id)) continue;
-    const members = group.members.map((m) => ({ ...m, email: undefined }));
+    const members = group.members.map((m) => ({ ...m, contact: undefined }));
     await createGroupFirestore(db, uid, ownerName, { ...group, id, members });
   }
 }
 
 /** Na exclusão da conta: apaga os grupos da pessoa e sai dos grupos dos outros. */
 export async function removeFromAllGroups(db: Firestore, viewer: Viewer) {
-  for (const d of (await getDocsFromServer(ownGroups(db, viewer.uid))).docs) await deleteDoc(d.ref);
-  if (!viewer.email) return;
-  for (const d of (await getDocsFromServer(sharedGroups(db, viewer.email))).docs) {
-    await leaveGroupFirestore(db, d.id, (d.data() as GroupDoc).memberIdByKey[viewer.email], viewer.email);
+  for (const d of (await getDocsFromServer(ownGroups(db, viewer.uid))).docs) {
+    await deleteGroupFirestore(db, d.id, (d.data() as GroupDoc).invite?.id);
+  }
+  for (const contact of viewer.contacts) {
+    for (const d of (await getDocsFromServer(sharedGroups(db, contact))).docs) {
+      await leaveGroupFirestore(db, d.id, (d.data() as GroupDoc).memberIdByKey[contact], contact);
+    }
   }
 }

@@ -8,7 +8,7 @@ Descreve o que **existe** no código. Mudou a stack ou a segurança? Atualize aq
 |---|---|
 | Framework | Next.js 15 (App Router), React 19, TypeScript estrito |
 | Estilo | Tailwind CSS 3 · ícones lucide-react |
-| Auth e banco | Firebase Auth (Google, e-mail e senha; Facebook pronto, desligado) + Firestore com cache local; opcional |
+| Auth e banco | Firebase Auth (Google, e-mail e senha; Facebook e celular prontos, desligados) + Firestore com cache local; opcional |
 | Sem login | `localStorage` (`fluxofin_state_v1`), com dados de exemplo na primeira vez |
 | Leitura de recibo | `@google/genai`, modelo `gemini-3.5-flash-lite` |
 | Gráficos | Recharts |
@@ -40,7 +40,8 @@ tests/unit · tests/rules
 |---|---|
 | `users/{uid}/transactions`, `/recurrences`, `/categories` | só o próprio usuário, no formato que o app usa; `users/{uid}` em si é fechado |
 | `receiptUsage/{código}/days/{dia}` | só quem tem o e-mail confirmado (ou o Facebook) que gera o código; o contador só sobe, um por vez até 30, e só dia encerrado pode ser apagado |
-| `groups/{id}` | lê: dono e quem tem o e-mail confirmado em `memberEmails`. Cada participante lança gasto, cuida do próprio pagamento e do próprio Pix; acesso, fechamento e exclusão, só o dono |
+| `groupInvites/{id}` | convite por link: abre quem entrou na conta e tem o código, até vencer; ninguém lista; só o dono do grupo cria e apaga |
+| `groups/{id}` | lê: dono e quem tem o e-mail ou celular confirmado em `memberEmails`. Quem está em `pendingByKey` só aceita ou recusa. Cada participante lança gasto, cuida do próprio pagamento e do próprio Pix; acesso, fechamento e exclusão, só o dono |
 
 `/api/ocr/receipt` exige o token do Firebase. `src/lib/server/receiptQuota.ts` soma a leitura em `receiptUsage` com
 esse token: o Firestore confere a assinatura e a regra aplica o limite, sem conta de serviço no servidor.
@@ -54,6 +55,7 @@ usuário consegue gravar ali. O Storage não é usado e está fechado em `storag
 |---|---|---|
 | 2026-12-28 | Gravação na nuvem não trava a tela; recusa avisa e recarrega do servidor | Sem internet, esperar o Firestore prendia o formulário |
 | 2026-12-28 | Cores e formas em `tailwind.config.ts` e `globals.css` (`.card`, `.btn`, `.field`) | Uma fonte só para a aparência |
+| 2026-12-30 | Convite aceito pela própria pessoa; link com código depois do `#`, 7 dias | O dono não põe ninguém no grupo sem a pessoa querer |
 | 2026-12-29 | Grupo compartilhado por e-mail na lista do grupo, sem convite | O servidor não tem Admin SDK para achar a conta de alguém |
 | 2026-12-29 | Gastos e pagamentos em mapas, um por gravação | Regravar o grupo inteiro perdia o que outra pessoa lançou |
 | 2026-12-29 | Cota do leitor por código (SHA-256) do e-mail confirmado, não por `uid` | Excluir a conta e criar outra zerava o dia |

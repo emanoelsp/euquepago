@@ -5,8 +5,8 @@ import type { Notice } from "@/context/FinanceContext";
 import { buildPlan } from "@/lib/finance/settlement";
 import { ownShareId } from "@/lib/finance/splitwise";
 import {
-  addGroupMembersFirestore, createGroupFirestore, deleteGroupFirestore, leaveGroupFirestore, normalizeEmail,
-  setGroupExpenseFirestore, setGroupPaymentFirestore, setGroupPlanFirestore, setGroupProfileFirestore,
+  acceptInviteFirestore, addGroupMembersFirestore, createGroupFirestore, deleteGroupFirestore, leaveGroupFirestore,
+  saveInviteFirestore, setGroupExpenseFirestore, setGroupPaymentFirestore, setGroupPlanFirestore, setGroupProfileFirestore,
   setMemberAccessFirestore,
 } from "@/lib/storage/groupStore";
 import { deleteTransactionsFirestore, upsertTransactionFirestore, type FinanceStateSnapshot } from "@/lib/storage/repository";
@@ -21,6 +21,13 @@ interface Deps {
   notify: (notice: Omit<Notice, "id">) => void;
 }
 
+const DAY_MS = 86_400_000;
+const INVITE_DAYS = 7;
+
+/** 128 bits aleatórios: o link é a chave de entrada, não pode ser adivinhado. */
+const newInviteId = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+
 /** Nome da pessoa para os outros participantes; nela mesma aparece "Você". */
 export const accountName = (user: User | null) => user?.displayName || user?.email?.split("@")[0] || "Quem criou";
 
@@ -32,38 +39,69 @@ export function useGroupActions({ dataRef, userRef, apply, sync, notify }: Deps)
 
   const createGroup = (group: SplitGroup) => {
     const ownerUid = userRef.current?.uid;
-    const members = group.members.map((m) => ({ ...m, hasAccess: ownerUid ? Boolean(m.isCurrentUser || m.email) : undefined }));
+    const members = group.members.map((m) => ({
+      ...m,
+      hasAccess: ownerUid ? Boolean(m.isCurrentUser) : undefined,
+      isPending: ownerUid && m.contact ? true : undefined,
+    }));
     apply({ groups: [{ ...group, ownerUid, members }, ...dataRef.current.groups] });
     sync((db, uid) => createGroupFirestore(db, uid, accountName(userRef.current), group));
   };
 
   const removeGroup = (groupId: string) => {
+    const inviteId = find(groupId)?.invite?.id;
     apply({ groups: dataRef.current.groups.filter((g) => g.id !== groupId) });
-    sync((db) => deleteGroupFirestore(db, groupId));
+    sync((db) => deleteGroupFirestore(db, groupId, inviteId));
   };
 
   const leaveGroup = (groupId: string) => {
     const me = find(groupId)?.members.find((m) => m.isCurrentUser);
-    if (!me?.email) return;
-    const { id, email } = me;
+    if (!me?.contact) return;
+    const { id, contact } = me;
     apply({ groups: dataRef.current.groups.filter((g) => g.id !== groupId) });
-    sync((db) => leaveGroupFirestore(db, groupId, id, email));
+    sync((db) => leaveGroupFirestore(db, groupId, id, contact));
+  };
+
+  /** O grupo passa de convite para a lista pela própria escuta do Firestore, que reage na hora. */
+  const answerInvite = (invite: SplitGroup, accepts: boolean) => {
+    const me = invite.members.find((m) => m.isCurrentUser);
+    if (!me?.contact) return;
+    const { id, contact } = me;
+    sync((db) => (accepts ? acceptInviteFirestore(db, invite.id, contact) : leaveGroupFirestore(db, invite.id, id, contact)));
+  };
+
+  /** Devolve o endereço para mandar a quem vai entrar. O mesmo link vale até faltar um dia para vencer. */
+  const createInviteLink = (groupId: string): string | null => {
+    const group = find(groupId);
+    if (!group || !userRef.current) return null;
+    const isFresh = group.invite && Date.parse(group.invite.expiresAtISO) - Date.now() > DAY_MS;
+    const invite = isFresh
+      ? group.invite!
+      : { id: newInviteId(), expiresAtISO: new Date(Date.now() + INVITE_DAYS * DAY_MS).toISOString() };
+    const name = group.members.find((m) => m.isCurrentUser)?.shareName || accountName(userRef.current);
+    sync((db, uid) => saveInviteFirestore(db, uid, group, invite, name));
+    patch(groupId, (g) => ({ ...g, invite }));
+    // Depois do #, o código não vai para o servidor nem fica nos registros dele.
+    return `${window.location.origin}/convite#${invite.id}`;
   };
 
   const addGroupMembers = (groupId: string, members: GroupMember[]) => {
-    patch(groupId, (g) => ({ ...g, members: [...g.members, ...members.map((m) => ({ ...m, hasAccess: Boolean(m.email) }))] }));
+    patch(groupId, (g) => ({ ...g, members: [...g.members, ...members.map((m) => ({ ...m, isPending: Boolean(m.contact) }))] }));
     sync((db) => addGroupMembersFirestore(db, groupId, members));
   };
 
-  const setMemberAccess = (groupId: string, memberId: string, email: string | null) => {
-    const previous = find(groupId)?.members.find((m) => m.id === memberId)?.email ?? null;
-    const next = email ? normalizeEmail(email) : null;
-    if (previous === next) return;
+  /** `contact` já normalizado; `null` tira o acesso. */
+  const setMemberAccess = (groupId: string, memberId: string, contact: string | null) => {
+    const previous = find(groupId)?.members.find((m) => m.id === memberId)?.contact ?? null;
+    if (previous === contact) return;
     patch(groupId, (g) => ({
       ...g,
-      members: g.members.map((m) => (m.id === memberId ? { ...m, email: next ?? undefined, hasAccess: next !== null } : m)),
+      invite: previous ? undefined : g.invite,
+      members: g.members.map((m) =>
+        m.id === memberId ? { ...m, contact: contact ?? undefined, isPending: contact !== null, hasAccess: false } : m
+      ),
     }));
-    sync((db) => setMemberAccessFirestore(db, groupId, memberId, previous, next));
+    sync((db) => setMemberAccessFirestore(db, groupId, memberId, previous, contact));
   };
 
   const saveMyGroupProfile = (groupId: string, profile: { shareName?: string; pixKey?: string }) => {
@@ -160,7 +198,7 @@ export function useGroupActions({ dataRef, userRef, apply, sync, notify }: Deps)
   };
 
   return {
-    createGroup, removeGroup, leaveGroup, addGroupMembers, setMemberAccess, saveMyGroupProfile, closeGroup, reopenGroup,
+    createGroup, removeGroup, leaveGroup, answerInvite, createInviteLink, addGroupMembers, setMemberAccess, saveMyGroupProfile, closeGroup, reopenGroup,
     saveGroupPayment, removeGroupPayment, addGroupExpense, removeGroupExpense,
   };
 }

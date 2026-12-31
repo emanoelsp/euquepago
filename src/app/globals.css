@@ -56,6 +56,9 @@
   .chip {
     @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium;
   }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
   .skeleton {
     @apply animate-pulse rounded-2xl bg-line/70;
   }
@@ -188,6 +191,8 @@ select.field {
 
 /* Janela no computador, gaveta de baixo no celular. */
 .dialog {
+  /* O espaçamento da página em volta (`space-y`) tiraria a janela do lugar. */
+  margin: auto !important;
   width: min(32rem, 100vw - 2rem);
   max-height: min(90dvh, 48rem);
   animation: dialog-in 200ms var(--ease-out);
@@ -205,7 +210,7 @@ select.field {
   .dialog {
     width: 100vw;
     max-width: 100vw;
-    margin: auto 0 0;
+    margin: auto 0 0 !important;
     border-radius: 1rem 1rem 0 0;
     animation: sheet-in 250ms var(--ease-drawer);
   }

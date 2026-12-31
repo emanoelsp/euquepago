@@ -4,12 +4,10 @@ import React, { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useFinance } from "@/context/FinanceContext";
 import { shareProfile } from "@/lib/finance/splitwise";
+import { openWhatsApp } from "@/lib/whatsapp";
 import type { SplitGroup } from "@/types/finance";
 
 type BuildMessage = (group: SplitGroup) => string;
-
-/** Sem número: o WhatsApp abre a lista de contatos com o texto pronto, então ninguém precisa ter o app. */
-const openWhatsApp = (text: string) => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
 
 /** Manda a mensagem na hora. Na primeira vez em cada grupo, a pessoa confirma nome e Pix antes de qualquer envio. */
 export function useWhatsApp() {

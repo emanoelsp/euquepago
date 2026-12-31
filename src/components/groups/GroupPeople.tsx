@@ -1,200 +1,120 @@
 "use client";
 
 import React, { useState } from "react";
-import { UserPlus } from "lucide-react";
+import { Copy, Send, UserPlus } from "lucide-react";
+import { PersonDialog } from "@/components/groups/PersonDialog";
 import { Avatar } from "@/components/ui/Avatar";
+import { accountName } from "@/context/useGroupActions";
 import { useFinance } from "@/context/FinanceContext";
-import { normalizeEmail } from "@/lib/storage/groupStore";
-import { generateId } from "@/lib/utils";
+import { formatContact, isPhone } from "@/lib/contact";
+import { buildInviteMessage } from "@/lib/finance/splitwise";
+import { openWhatsApp } from "@/lib/whatsapp";
 import type { GroupMember, SplitGroup } from "@/types/finance";
 
-export function GroupPeople({ group }: { group: SplitGroup }) {
-  const { user, addGroupMembers, setMemberAccess, removeGroup, leaveGroup } = useFinance();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [pix, setPix] = useState("");
-  const [emailError, setEmailError] = useState<string | null>(null);
-  const isOwner = !group.ownerUid || group.ownerUid === user?.uid;
+const LINK = "min-h-11 text-sm font-semibold underline-offset-4 hover:underline";
 
-  /** Um e-mail é uma pessoa: repetido, uma delas veria as contas da outra. */
-  const problemWith = (value: string, memberId?: string) => {
-    const key = normalizeEmail(value);
-    if (!key) return null;
-    if (user?.email && key === normalizeEmail(user.email)) return "Este é o seu e-mail. Você já está no grupo.";
-    if (group.members.some((m) => m.id !== memberId && m.email === key)) return "Este e-mail já está no grupo.";
-    return null;
+function describe(member: GroupMember, group: SplitGroup): string {
+  if (member.id === group.ownerMemberId) return "Criou o grupo";
+  if (member.isPending) return `Convite em ${formatContact(member.contact ?? "")}`;
+  return member.contact ? `Entrou com ${formatContact(member.contact)}` : "Ainda não está no app";
+}
+
+export function GroupPeople({ group }: { group: SplitGroup }) {
+  const { user, setMemberAccess, createInviteLink, removeGroup, leaveGroup, notify } = useFinance();
+  // `null`: fechada; sem pessoa: pondo alguém novo.
+  const [dialog, setDialog] = useState<{ member?: GroupMember } | null>(null);
+  const isOwner = !group.ownerUid || group.ownerUid === user?.uid;
+  const canInvite = isOwner && user !== null;
+
+  const call = (contact = "") => {
+    const link = createInviteLink(group.id);
+    if (!link) return;
+    const me = group.members.find((m) => m.isCurrentUser);
+    const text = buildInviteMessage(group.name, me?.shareName || accountName(user), link);
+    if (contact && !isPhone(contact)) {
+      window.location.href = `mailto:${encodeURIComponent(contact)}?subject=${encodeURIComponent(`Racha ${group.name}`)}&body=${encodeURIComponent(text)}`;
+    } else openWhatsApp(text, contact);
   };
 
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) return;
-    const problem = problemWith(email);
-    setEmailError(problem);
-    if (problem) return;
-    addGroupMembers(group.id, [
-      {
-        id: generateId("mem"),
-        name: name.trim(),
-        email: email.trim() ? normalizeEmail(email) : undefined,
-        pixKey: pix.trim() || undefined,
-      },
-    ]);
-    setName("");
-    setEmail("");
-    setPix("");
+  const copyLink = async () => {
+    const link = createInviteLink(group.id);
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      notify({ tone: "success", text: "Link copiado. Vale por 7 dias." });
+    } catch {
+      notify({ tone: "error", text: "O navegador não deixou copiar. Mande pelo WhatsApp." });
+    }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {canInvite && (
+        <div className="flex gap-2">
+          <button onClick={() => call()} className="btn-primary min-h-14 flex-1 text-base">
+            <Send className="h-4 w-4" /> Chamar a turma
+          </button>
+          <button onClick={copyLink} className="btn-quiet min-h-14 shrink-0">
+            <Copy className="h-4 w-4" /> Copiar link
+          </button>
+        </div>
+      )}
       <section className="card">
-        <h2 className="card-title">Quem participa</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="card-title">Quem participa</h2>
+          {isOwner && (
+            <button onClick={() => setDialog({})} className="btn-quiet">
+              <UserPlus className="h-4 w-4" /> Pôr alguém
+            </button>
+          )}
+        </div>
         <ul className="mt-2 divide-y divide-line">
           {group.members.map((m) => (
-            <li key={m.id} className="py-2.5">
-              <div className="flex items-center gap-3">
-                <Avatar name={m.shareName ?? m.name} isMe={m.isCurrentUser} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{m.name}</p>
-                  {m.pixKey && <p className="truncate text-sm text-muted">Pix {m.pixKey}</p>}
-                  {user && !m.isCurrentUser && (
-                    <p className="truncate text-sm text-muted">
-                      {m.id === group.ownerMemberId ? "Criou o grupo" : m.email ? `Vê o grupo com ${m.email}` : "Não vê o grupo no app"}
-                    </p>
-                  )}
-                </div>
-                {isOwner && user && m.email && (
+            <li key={m.id} className="flex items-center gap-3 py-2.5">
+              <Avatar name={m.shareName ?? m.name} isMe={m.isCurrentUser} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">{m.name}</p>
+                {user && !m.isCurrentUser && <p className="truncate text-sm text-muted">{describe(m, group)}</p>}
+                {m.pixKey && <p className="truncate text-sm text-muted">Pix {m.pixKey}</p>}
+                {canInvite && m.contact && (
                   <button
                     onClick={() => {
-                      if (window.confirm(`Tirar o acesso de ${m.name}? Os gastos lançados continuam no grupo.`)) {
+                      if (m.isPending || window.confirm(`Tirar o acesso de ${m.name}? Os gastos lançados continuam no grupo.`)) {
                         setMemberAccess(group.id, m.id, null);
                       }
                     }}
-                    aria-label={`Tirar o acesso de ${m.name}`}
-                    className="min-h-11 shrink-0 text-sm font-semibold text-outflow underline-offset-4 hover:underline"
+                    aria-label={`${m.isPending ? "Cancelar o convite" : "Tirar o acesso"} de ${m.name}`}
+                    className={`${LINK} text-outflow`}
                   >
-                    Tirar acesso
+                    {m.isPending ? "Cancelar convite" : "Tirar acesso"}
                   </button>
                 )}
               </div>
-              {isOwner && user && !m.isCurrentUser && !m.email && (
-                <GiveAccess member={m} problemWith={problemWith} onSave={(value) => setMemberAccess(group.id, m.id, value)} />
+              {canInvite && !m.isCurrentUser && (!m.contact || m.isPending) && (
+                <button
+                  onClick={() => (m.isPending ? call(m.contact) : setDialog({ member: m }))}
+                  aria-label={`Chamar ${m.name}`}
+                  className="btn shrink-0 bg-paper px-3 text-ink hover:bg-ink hover:text-white"
+                >
+                  Chamar
+                </button>
               )}
             </li>
           ))}
         </ul>
-        {isOwner ? (
-          <button
-            onClick={() => {
-              if (window.confirm(`Excluir o grupo ${group.name} inteiro, com todos os gastos, pra todo mundo?`)) removeGroup(group.id);
-            }}
-            className="mt-2 min-h-11 text-sm font-semibold text-outflow underline-offset-4 hover:underline"
-          >
-            Excluir grupo
-          </button>
-        ) : (
-          <button
-            onClick={() => {
-              if (window.confirm(`Sair do grupo ${group.name}? Só quem criou pode pôr você de volta.`)) leaveGroup(group.id);
-            }}
-            className="mt-2 min-h-11 text-sm font-semibold text-outflow underline-offset-4 hover:underline"
-          >
-            Sair do grupo
-          </button>
-        )}
       </section>
-
-      {isOwner && (
-        <form onSubmit={add} className="card space-y-4">
-          <h2 className="card-title">Pôr mais alguém</h2>
-          <div>
-            <label htmlFor="member-name" className="label">
-              Nome
-            </label>
-            <input id="member-name" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="field" />
-          </div>
-          {user ? (
-            <div>
-              <label htmlFor="member-email" className="label">
-                E-mail da conta <span className="font-normal text-muted">(opcional)</span>
-              </label>
-              <input
-                id="member-email"
-                type="email"
-                maxLength={200}
-                value={email}
-                aria-describedby="member-email-hint"
-                aria-invalid={emailError !== null}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  setEmailError(null);
-                }}
-                className="field"
-              />
-              <p id="member-email-hint" role={emailError ? "alert" : undefined} className={`mt-1.5 text-sm ${emailError ? "text-outflow" : "text-muted"}`}>
-                {emailError ?? "Quando a pessoa entrar no app com este e-mail, o grupo já aparece pra ela."}
-              </p>
-            </div>
-          ) : (
-            <p className="rounded-xl bg-brand-tint px-4 py-3 text-sm">
-              Pra pessoa ver o grupo no app dela, entre na sua conta e crie o grupo por lá.
-            </p>
-          )}
-          <div>
-            <label htmlFor="member-pix" className="label">
-              Chave Pix <span className="font-normal text-muted">(opcional)</span>
-            </label>
-            <input id="member-pix" maxLength={120} value={pix} onChange={(e) => setPix(e.target.value)} className="field" />
-          </div>
-          <button type="submit" disabled={!name.trim()} className="btn-primary w-full">
-            <UserPlus className="h-4 w-4" /> Adicionar
-          </button>
-        </form>
-      )}
+      {!user && <p className="text-sm text-muted">Pra cada um ver o grupo no próprio celular, entre na sua conta.</p>}
+      <button
+        onClick={() => {
+          if (isOwner) {
+            if (window.confirm(`Excluir o grupo ${group.name} inteiro, com todos os gastos, pra todo mundo?`)) removeGroup(group.id);
+          } else if (window.confirm(`Sair do grupo ${group.name}? Pra voltar, você vai precisar de outro convite.`)) leaveGroup(group.id);
+        }}
+        className={`${LINK} text-outflow`}
+      >
+        {isOwner ? "Excluir grupo" : "Sair do grupo"}
+      </button>
+      {dialog && <PersonDialog group={group} member={dialog.member} onClose={() => setDialog(null)} onCall={call} />}
     </div>
-  );
-}
-
-function GiveAccess({
-  member,
-  problemWith,
-  onSave,
-}: {
-  member: GroupMember;
-  problemWith: (email: string, memberId: string) => string | null;
-  onSave: (email: string) => void;
-}) {
-  const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        const problem = problemWith(email, member.id);
-        setError(problem);
-        if (!problem && email.trim()) onSave(email);
-      }}
-      className="mt-2 pl-[3.25rem]"
-    >
-      <div className="flex gap-2">
-        <input
-          type="email"
-          required
-          maxLength={200}
-          aria-label={`E-mail de ${member.name}`}
-          placeholder="E-mail da conta"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="field min-w-0 flex-1"
-        />
-        <button type="submit" className="btn-quiet shrink-0">
-          Dar acesso
-        </button>
-      </div>
-      {error && (
-        <p role="alert" className="mt-1.5 text-sm text-outflow">
-          {error}
-        </p>
-      )}
-    </form>
   );
 }

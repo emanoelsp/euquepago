@@ -99,8 +99,11 @@ export function downloadCSV(filename: string, headers: string[], rows: (string |
     "\uFEFF" +
     [headers.map(csvCell).join(";"), ...rows.map((r) => r.map(csvCell).join(";"))].join("\n");
 
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
+  downloadFile(filename, csvContent, "text/csv;charset=utf-8;");
+}
+
+export function downloadFile(filename: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
   const link = document.createElement("a");
   link.href = url;
   link.setAttribute("download", filename);

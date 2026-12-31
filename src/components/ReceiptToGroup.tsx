@@ -24,7 +24,7 @@ interface Props {
 export function ReceiptToGroup({
   title, amountCents, dateISO, canSave, suggestedCategory, notes, initialGroupId, onSaved,
 }: Props) {
-  const { user, groups: allGroups, categories, createGroup, addGroupMembers, addGroupExpense, removeGroupExpense, notify } = useFinance();
+  const { myContacts, groups: allGroups, categories, createGroup, addGroupMembers, addGroupExpense, removeGroupExpense, notify } = useFinance();
   // Racha fechado não recebe gasto.
   const groups = allGroups.filter((g) => !g.plan);
   const [groupId, setGroupId] = useState(
@@ -40,7 +40,7 @@ export function ReceiptToGroup({
 
   const existing = groups.find((g) => g.id === groupId);
   const isAlone = !existing || existing.members.length < 2;
-  const newMembers = isAlone ? membersFromNames(names).filter((m) => !m.email || m.email !== user?.email?.toLowerCase()) : [];
+  const newMembers = isAlone ? membersFromNames(names).filter((m) => !m.contact || !myContacts.includes(m.contact)) : [];
   const members = [
     ...(existing?.members ?? [{ id: "mem_eu", name: "Você", isCurrentUser: true }]),
     ...newMembers,

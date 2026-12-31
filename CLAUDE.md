@@ -38,10 +38,11 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 - Nota ou gasto de grupo: o grupo recebe o total e as saídas da pessoa só a parte dela, com `groupExpenseRef`; é por ele que
   `unlaunchedShareCents` evita contar a mesma parte duas vezes.
 - Limite do leitor (30 por dia) fica em `firestore.rules`, na coleção `receiptUsage`, por código do e-mail confirmado (ou do
-  Facebook), nunca por `uid`. O código é calculado em `receiptKey()` e em `receiptQuotaKey.ts`: mude os dois juntos.
+  Facebook, ou do celular), nunca por `uid`. O código é calculado em `receiptKey()` e em `receiptQuotaKey.ts`: mude os dois juntos.
   `delete` só vale para dia encerrado.
 - Grupo é um documento só, em tempo real: grave gasto e pagamento um por vez, por `groupStore.ts`, nunca o grupo inteiro
-  (apagaria o que outra pessoa lançou). Acesso é pelo e-mail confirmado. Spec: `docs/specs/racha-compartilhado.md`.
+  (apagaria o que outra pessoa lançou). Acesso é pelo e-mail ou celular confirmado, e só depois de a pessoa aceitar
+  (`pendingByKey`); cada contato é de um participante só. Specs: `docs/specs/racha-compartilhado.md` e `convites-e-avisos.md`.
 - Comprovante: o Gemini só lê; quem decide é `paymentReceiptProblems`. Se bate, fica "Conferido, falta confirmar":
   só quem recebe marca "Pago" (decisão do dono, 2026-12-29). A imagem não é guardada.
 - Campo novo em lançamento, fixo, categoria ou grupo entra também nas `firestore.rules`: campo desconhecido é recusado.
@@ -52,4 +53,9 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
   `purchaseDateISO`; a fatura não é gravada, é a soma do dia (`monthBills`). Mudar o cartão não mexe em compra já lançada.
 - Pix copia e cola: chave ambígua ou CPF com dígito errado não gera código (`normalizePixKey` devolve `null`); nunca adivinhar.
 - Leitura de nota nunca inventa valor ou data: ilegível vem vazio e bloqueia o salvar em um toque.
+- Extrato: linha sem data ou valor legível fica de fora e é contada na tela; o id sai do conteúdo da linha, para o mesmo
+  extrato não lançar duas vezes. O arquivo não sai do aparelho.
+- `isAllowedChange` nas rules confere só o que mudou: conferir o grupo inteiro passa do limite de 1000 expressões.
+- Lançar e editar é uma janela só, `EntryDialog`, aberta por `useQuickEntry`: campo novo entra nela, nunca em uma segunda
+  tela (decisão do dono, 2026-12-31).
 - O app funciona sem Firebase e sem login (modo local): toda mudança de dados precisa valer nos dois modos.

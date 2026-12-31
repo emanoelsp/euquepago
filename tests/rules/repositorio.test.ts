@@ -28,7 +28,7 @@ beforeEach(() => env.clearFirestore());
 
 const grupos = (db: Firestore, uid: string) =>
   new Promise<SplitGroup[]>((resolve, reject) => {
-    const parar = watchGroups(db, { uid, email: null }, "Dona", (lista) => {
+    const parar = watchGroups(db, { uid, contacts: [] }, "Dona", (lista) => {
       setTimeout(() => parar());
       resolve(lista);
     }, reject);
@@ -110,10 +110,10 @@ it("excluir a conta apaga tudo da pessoa e nada das outras", async () => {
     [`${leituras}/${quotaDay()}`]: { receipts: 30 },
   });
 
-  const dividido = [{ id: "m_ana", name: "Ana", email: "ana@teste.com" }];
+  const dividido = [{ id: "m_ana", name: "Ana", contact: "ana@teste.com" }];
   await createGroupFirestore(banco("bia"), "bia", "Bia", { ...grupo, id: "g3", members: dividido });
   const ana = env.authenticatedContext("ana", identidade).firestore(FIRESTORE_SETTINGS) as unknown as Firestore;
-  await deleteAccountDataFirestore(ana, { uid: "ana", email: identidade.email }, identidade);
+  await deleteAccountDataFirestore(ana, { uid: "ana", contacts: [identidade.email] }, identidade);
 
   await env.withSecurityRulesDisabled(async (ctx) => {
     const caminhos = async (nome: string) =>

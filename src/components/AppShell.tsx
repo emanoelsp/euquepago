@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Fragment, useEffect } from "react";
+import React, { Fragment, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -19,10 +19,13 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { NameDialog } from "@/components/NameDialog";
+import { NoticesButton } from "@/components/NoticesButton";
 import { SignInButton } from "@/components/SignIn";
 import { useFinance } from "@/context/FinanceContext";
 import { QuickEntryProvider, useQuickEntry } from "@/context/QuickEntryContext";
 import { APP_NAME, APP_SLOGAN } from "@/lib/brand";
+import { identityProof } from "@/lib/firebase/signIn";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -54,15 +57,16 @@ const isInSection = (item: NavItem, pathname: string) =>
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, status, storageMode, firebaseConfigured, retryLoad, logout } = useFinance();
+  const [skippedName, setSkippedName] = useState(false);
+  const { user, userName, status, storageMode, firebaseConfigured, retryLoad, logout } = useFinance();
   // Abre sem login e sem esperar os dados: é o endereço informado à Meta.
   const isPublicPage = pathname === "/exclusao-de-dados";
   const section = NAV_ITEMS.find((item) => isInSection(item, pathname));
   const StorageIcon = storageMode === "firebase" ? Cloud : HardDrive;
   const storageLabel = storageMode === "firebase" ? "Salvo na nuvem" : "Salvo só neste aparelho";
 
-  // O login ocupa a tela inteira, sem menu.
-  if (pathname === "/entrar") {
+  // Login e convite ocupam a tela inteira, sem menu.
+  if (pathname === "/entrar" || pathname === "/convite") {
     return (
       <>
         {children}
@@ -70,6 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </>
     );
   }
+  const needsName = user !== null && !userName && !skippedName && identityProof(user) === "phone";
   const canLaunch = status === "ready";
 
   return (
@@ -92,12 +97,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="space-y-1 border-t border-white/30 pt-3">
+          <NoticesButton className="on-color flex min-h-11 w-full items-center gap-3 rounded-xl px-3 font-semibold text-white transition-colors duration-100 hover:bg-brand-strong">
+            Avisos
+          </NoticesButton>
           {ACCOUNT_ITEMS.map((item) => (
             <SideLink key={item.href} {...item} isCurrent={pathname === item.href} />
           ))}
           <p className="flex items-center gap-3 px-3 py-2 text-sm text-white/90">
             <StorageIcon className="h-4 w-4 shrink-0" />
-            <span className="truncate">{user ? (user.displayName ?? user.email) : storageLabel}</span>
+            <span className="truncate">{user ? (userName ?? user.email ?? user.phoneNumber) : storageLabel}</span>
           </p>
           {user ? (
             <button onClick={logout} className="on-color btn-quiet w-full">
@@ -113,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Brand />
         <div className="flex items-center gap-1">
           <StorageIcon className="h-4 w-4 text-white/90" role="img" aria-label={storageLabel} />
+          <NoticesButton className="on-color btn-icon text-white hover:bg-brand-strong hover:text-white" />
           {ACCOUNT_ITEMS.map(({ href, label, icon: Icon }) => (
             <Link
               key={href}
@@ -152,6 +161,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <NoticeBar />
+      {status === "ready" && needsName && <NameDialog onClose={() => setSkippedName(true)} />}
 
       <nav
         aria-label="Principal"

@@ -44,6 +44,10 @@ export function monthBills(transactions: Transaction[], cards: Card[], monthKey:
   );
 }
 
+/** Tudo que está em aberto, de qualquer mês, para casar com o extrato. */
+export const unpaidBills = (transactions: Transaction[], cards: Card[]) =>
+  toBills(transactions.filter((t) => t.status === "pending"), cards);
+
 /** O que pagar agora: atrasadas e as que vencem nos próximos dias, mesmo virando o mês. */
 export function dueSoon(transactions: Transaction[], cards: Card[], todayISO: string, days = 7): Bill[] {
   const limit = new Date(Date.parse(todayISO) + days * 86_400_000).toISOString().slice(0, 10);

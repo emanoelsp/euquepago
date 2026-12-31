@@ -1,19 +1,28 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { DeleteAccount } from "@/components/DeleteAccount";
+import { InviteList } from "@/components/InviteList";
+import { NameDialog } from "@/components/NameDialog";
+import { PhoneCode } from "@/components/PhoneCode";
 import { SignInButton } from "@/components/SignIn";
 import { useFinance } from "@/context/FinanceContext";
+import { Dialog } from "@/components/ui/Dialog";
+import { formatContact } from "@/lib/contact";
+import { isPhoneEnabled } from "@/lib/firebase/signIn";
 import { downloadBackup } from "@/lib/backup";
 
 const PROVIDERS: Record<string, string> = {
   "google.com": "Google",
   "facebook.com": "Facebook",
   password: "e-mail e senha",
+  phone: "celular",
 };
 
 export default function PerfilPage() {
-  const { user, firebaseConfigured, identityConfirmed, logout, categories, recurrences, transactions, groups, cards } = useFinance();
+  const { user, userName, invites, reloadAccount, notify, firebaseConfigured, identityConfirmed, logout, categories, recurrences, transactions, groups, cards } = useFinance();
+
+  const [dialog, setDialog] = useState<"name" | "phone" | null>(null);
 
   if (!user) {
     return (
@@ -33,8 +42,9 @@ export default function PerfilPage() {
   }
 
   const details = [
-    { label: "Nome", value: user.displayName ?? "Sem nome" },
+    { label: "Nome", value: userName ?? "Sem nome" },
     { label: "E-mail", value: user.email ?? "Sem e-mail" },
+    { label: "Celular", value: user.phoneNumber ? formatContact(user.phoneNumber) : "Sem celular" },
     { label: "Você entra com", value: user.providerData.map((p) => PROVIDERS[p.providerId] ?? p.providerId).join(" e ") },
     { label: "Seus dados", value: "Guardados na nuvem" },
   ];
@@ -42,6 +52,7 @@ export default function PerfilPage() {
   return (
     <div className="space-y-6">
       <h1 className="page-title">Perfil</h1>
+      {invites.length > 0 && <InviteList />}
       <section className="card">
         <dl className="divide-y divide-line">
           {details.map(({ label, value }) => (
@@ -56,10 +67,34 @@ export default function PerfilPage() {
             Falta confirmar seu e-mail. Abra Ler nota pra receber o link de novo.
           </p>
         )}
-        <button onClick={logout} className="btn-quiet mt-4">
-          Sair
-        </button>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {isPhoneEnabled && !user.phoneNumber && (
+            <button onClick={() => setDialog("phone")} className="btn-primary">
+              Pôr meu celular
+            </button>
+          )}
+          <button onClick={() => setDialog("name")} className="btn-quiet">
+            Mudar nome
+          </button>
+          <button onClick={logout} className="btn-quiet">
+            Sair
+          </button>
+        </div>
       </section>
+      {dialog === "name" && <NameDialog onClose={() => setDialog(null)} />}
+      {dialog === "phone" && (
+        <Dialog title="Pôr meu celular" onClose={() => setDialog(null)}>
+          <p className="mb-4 text-muted">Você passa a entrar com ele, e os amigos chamam você pro racha pelo número.</p>
+          <PhoneCode
+            purpose="link"
+            onDone={() => {
+              setDialog(null);
+              void reloadAccount();
+              notify({ tone: "success", text: "Celular confirmado." });
+            }}
+          />
+        </Dialog>
+      )}
       <DeleteAccount onDownloadCopy={() => downloadBackup({ categories, recurrences, transactions, groups, cards })} />
     </div>
   );

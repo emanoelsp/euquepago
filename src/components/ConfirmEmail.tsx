@@ -5,7 +5,7 @@ import { MailCheck } from "lucide-react";
 import { useFinance } from "@/context/FinanceContext";
 import { resendConfirmation } from "@/lib/firebase/signIn";
 
-export function ConfirmEmail({ onFillByHand }: { onFillByHand: () => void }) {
+export function ConfirmEmail({ reason = "pra ler notas", onFillByHand }: { reason?: string; onFillByHand?: () => void }) {
   const { user, refreshIdentity } = useFinance();
   const [message, setMessage] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
@@ -19,7 +19,7 @@ export function ConfirmEmail({ onFillByHand }: { onFillByHand: () => void }) {
   return (
     <section className="card py-10 text-center">
       <MailCheck className="mx-auto h-8 w-8 text-brand" aria-hidden="true" />
-      <h2 className="mt-4 card-title">Confirme seu e-mail pra ler notas</h2>
+      <h2 className="mt-4 card-title">Confirme seu e-mail {reason}</h2>
       <p className="mx-auto mt-1 max-w-[40ch] text-pretty text-muted">
         Mandamos um link pra <strong className="break-words font-semibold text-ink">{user?.email}</strong>. Se não
         achar, veja no spam.
@@ -46,9 +46,11 @@ export function ConfirmEmail({ onFillByHand }: { onFillByHand: () => void }) {
         >
           Enviar de novo
         </button>
-        <button onClick={onFillByHand} className="btn text-brand hover:bg-brand-tint">
-          Preencher à mão
-        </button>
+        {onFillByHand && (
+          <button onClick={onFillByHand} className="btn text-brand hover:bg-brand-tint">
+            Preencher à mão
+          </button>
+        )}
       </div>
     </section>
   );

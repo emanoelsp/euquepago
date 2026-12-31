@@ -49,7 +49,7 @@ pendente. Quem recebe confirma, e aí fica pago.
 - Comprovante pode ser falsificado, e "Conferido" é gravado pela conta de quem paga: a tela pede para quem recebe olhar
   o banco antes de confirmar. "Pago" só depois disso.
 - Conta só do Facebook sem e-mail confirmado não vê grupos compartilhados.
-- Quem sabe o e-mail de alguém pode pôr a pessoa em um grupo sem ela aceitar; ela pode sair.
+- Quem é posto pelo e-mail ou celular recebe um convite e só entra se aceitar: `convites-e-avisos.md`.
 - O dono controla o acesso: se tirar o de quem recebe, qualquer participante passa a confirmar por essa pessoa.
 - Ninguém recebe aviso fora do app ao ser adicionado.
 

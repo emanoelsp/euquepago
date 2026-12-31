@@ -24,14 +24,14 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       onMouseDown={(e) => e.target === ref.current && ref.current?.close()}
       className="dialog scroll-pb-24 scroll-pt-16 overflow-y-auto text-left rounded-2xl bg-white p-0 text-ink"
     >
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white py-2 pl-5 pr-2">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white py-2 pl-5 pr-2">
         <h2 id={titleId} className="card-title">
           {title}
         </h2>
         <button type="button" onClick={() => ref.current?.close()} className="btn-icon" aria-label="Fechar">
           <X className="h-5 w-5" />
         </button>
-      </header>
+      </div>
       <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{children}</div>
     </dialog>
   );

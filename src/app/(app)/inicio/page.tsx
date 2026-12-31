@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { BillList } from "@/components/BillList";
+import { InviteList } from "@/components/InviteList";
 import { MonthBalance } from "@/components/MonthBalance";
 import { Note } from "@/components/ui/Note";
 import { TicketButton } from "@/components/ui/TicketButton";
@@ -16,7 +17,7 @@ import { formatBRL, getCurrentMonthKey, getTodayISO } from "@/lib/utils";
 const VISIBLE_BILLS = 3;
 
 export default function InicioPage() {
-  const { transactions, cards, groups, storageMode, startEmpty } = useFinance();
+  const { transactions, cards, groups, invites, storageMode, startEmpty } = useFinance();
   const openEntry = useQuickEntry();
   const monthKey = getCurrentMonthKey();
   const todayISO = getTodayISO();
@@ -44,6 +45,7 @@ export default function InicioPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
+      {invites.length > 0 && <InviteList />}
       <div className="grid gap-6 xl:grid-cols-[6fr_9fr]">
         <h1 className="sr-only">Início</h1>
         <MonthBalance metrics={metrics} monthKey={monthKey} todayISO={todayISO} />

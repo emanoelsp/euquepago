@@ -75,7 +75,8 @@ it("quem recebe confirma; por quem não usa o app, qualquer um", () => {
 });
 
 it("avisa só o que outra pessoa fez", () => {
-  expect(groupNews([], [grupo], "u-eu")).toBe("Ana Júlia pôs você no grupo Praia.");
+  expect(groupNews([], [{ ...grupo, isInvite: true }], "u-eu")).toBe("Ana Júlia chamou você pro grupo Praia. Veja nos avisos.");
+  expect(groupNews([{ ...grupo, isInvite: true }], [grupo], "u-eu")).toBeNull();
   expect(groupNews([], [grupo], "u-ana")).toBeNull();
   const antes = { ...grupo, expenses: [] };
   expect(groupNews([antes], [grupo], "u-eu")).toMatch(/Novo gasto em Praia: Hotel/);
@@ -83,10 +84,10 @@ it("avisa só o que outra pessoa fez", () => {
   expect(groupNews([grupo], [{ ...grupo, plan: {} }], "u-eu")).toMatch(/foi fechado/);
 });
 
-it("participante por e-mail já ganha acesso", () => {
+it("participante com e-mail vem com o contato para o convite", () => {
   expect(membersFromNames("Ana, Bia@Email.com, a@b")).toEqual([
     { id: "mem_1", name: "Ana" },
-    { id: "mem_2", name: "Bia", email: "bia@email.com" },
+    { id: "mem_2", name: "bia", contact: "bia@email.com" },
     { id: "mem_3", name: "a@b" },
   ]);
 });
@@ -107,7 +108,7 @@ it("dado quebrado ou de participante que não existe fica de fora do grupo", () 
     paymentById: { a: 1, b: { id: "b", ...devo, toMemberId: "fantasma", dateISO: "2027-01-10" }, c: { id: "c", ...devo, dateISO: "2026-13-01" } },
     profiles: { ana: { pixKey: 7 } },
     plan: { t: devo, ruim: null },
-  }, { uid: "u-eu", email: null });
+  }, { uid: "u-eu", contacts: [] });
   expect([lido.members.length, lido.expenses.length, lido.payments, Object.keys(lido.plan!)]).toEqual([3, 1, [], ["t"]]);
   expect(lido.members[0].pixKey).toBe("123.456.789-09");
 });

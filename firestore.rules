@@ -16,11 +16,15 @@ rules_version = '2';
 // receiptUsage/{codigo}/days/{AAAA-MM-DD}  receipts: leituras de nota no dia (so sobe, ate 30); o codigo
 //                                e o SHA-256 da identidade confirmada, ver receiptKey()
 // groups/{id}                    id, name, ownerUid e memberUids (so o dono, imutaveis), createdAtISO, status,
-//                                members [{id, name, pixKey?}], memberEmails [e-mail], memberIdByKey {uid do dono
-//                                ou e-mail: participante}, profiles {participante: {shareName?, pixKey?}},
+//                                members [{id, name, pixKey?}], memberEmails [e-mail ou celular +55...],
+//                                memberIdByKey {uid do dono ou contato: participante}, profiles {participante: {shareName?, pixKey?}},
 //                                expenseById {id: gasto}, paymentById {id: pagamento}; opcionais: description,
-//                                plan {id: {fromMemberId, toMemberId, amountCents}}, lastChange {id, byUid}
+//                                plan {id: {fromMemberId, toMemberId, amountCents}}, lastChange {id, byUid}, pendingByKey {contato: participante que ainda
+//                                nao aceitou}, invite {id, expiresAt} (link que vale agora)
 //                                Grupo antigo: listas expenses e payments, sem memberIdByKey, so para o dono.
+//
+// groupInvites/{id}              groupId, ownerUid, groupName, inviterName, people {id: nome}, expiresAt; o id e o
+//                                segredo do link. joins/{uid} (vazio): prova de quem tem o link.
 //
 // Data e texto AAAA-MM-DD: a regra confere o formato, nao se o dia existe. O conteudo de uma lista
 // nao pode ser percorrido por uma regra: so o tipo e o tamanho sao conferidos.
@@ -38,13 +42,15 @@ service cloud.firestore {
     }
 
     // Codigo da pessoa para a cota de leituras: sai do e-mail confirmado ou, sem ele, da identidade do
-    // Facebook. Nao usa o uid porque excluir a conta e criar outra daria um uid novo e a cota zerada.
-    // Sem nenhum dos dois, a expressao da erro e o acesso e negado. Mesma conta de receiptQuotaKey.ts.
+    // Facebook ou do celular. Nao usa o uid porque excluir a conta e criar outra daria um uid novo e a cota zerada.
+    // Sem nenhum deles, a expressao da erro e o acesso e negado. Mesma conta de receiptQuotaKey.ts.
     function receiptKey() {
       let token = request.auth.token;
       let identity = token.get('email_verified', false) == true && token.get('email', '') != ''
         ? 'email:' + token.email.lower().replace('[+][^@]*@', '@')
-        : 'facebook:' + token.firebase.identities['facebook.com'][0];
+        : 'facebook.com' in token.firebase.identities
+          ? 'facebook:' + token.firebase.identities['facebook.com'][0]
+          : 'phone:' + token.phone_number;
       return hashing.sha256(identity).toHexString().lower();
     }
 
@@ -197,6 +203,15 @@ service cloud.firestore {
           ? request.auth.token.get('email', '').lower() : '';
       }
 
+      // O Firebase so poe o numero no token depois do codigo por SMS.
+      function confirmedPhone() {
+        return request.auth.token.get('phone_number', '');
+      }
+
+      function isMyContact(contact) {
+        return contact != '' && (contact == confirmedEmail() || contact == confirmedPhone());
+      }
+
       function isGroupOwner() {
         return isOwner(resource.data.ownerUid);
       }
@@ -204,13 +219,28 @@ service cloud.firestore {
       function isParticipant() {
         return isAuthenticated()
           && (request.auth.uid in resource.data.memberUids
-            || (confirmedEmail() != '' && confirmedEmail() in resource.data.memberEmails));
+            || (confirmedEmail() != '' && confirmedEmail() in resource.data.memberEmails)
+            || (confirmedPhone() != '' && confirmedPhone() in resource.data.memberEmails));
+      }
+
+      function pending() {
+        return resource.data.get('pendingByKey', {});
+      }
+
+      // Contato com que a pessoa esta neste grupo. O e-mail vem antes do celular, como na tela.
+      function myContact() {
+        return confirmedEmail() != '' && confirmedEmail() in resource.data.memberIdByKey ? confirmedEmail() : confirmedPhone();
+      }
+
+      // Foi chamada e ainda nao aceitou: so pode aceitar ou recusar.
+      function isPending() {
+        return !isGroupOwner() && myContact() in pending();
       }
 
       function myMemberId() {
         return request.auth.uid in resource.data.memberIdByKey
           ? resource.data.memberIdByKey[request.auth.uid]
-          : resource.data.memberIdByKey[confirmedEmail()];
+          : resource.data.memberIdByKey[myContact()];
       }
 
       function isValidGroup() {
@@ -218,7 +248,8 @@ service cloud.firestore {
         return data.keys().hasAll(['id', 'name', 'ownerUid', 'memberUids', 'createdAtISO', 'status', 'members',
             'memberEmails', 'memberIdByKey', 'profiles', 'expenseById', 'paymentById'])
           && data.keys().hasOnly(['id', 'name', 'ownerUid', 'memberUids', 'createdAtISO', 'status', 'members',
-            'memberEmails', 'memberIdByKey', 'profiles', 'expenseById', 'paymentById', 'description', 'plan', 'lastChange'])
+            'memberEmails', 'memberIdByKey', 'profiles', 'expenseById', 'paymentById', 'description', 'plan', 'lastChange',
+            'pendingByKey', 'invite'])
           && data.id == groupId
           && isText(data.name, 200)
           && isOptionalText(data, 'description', 1000)
@@ -228,12 +259,21 @@ service cloud.firestore {
           && data.get('plan', {}) is map && data.get('plan', {}).size() <= 100
           && data.members is list && data.members.size() <= 100
           && data.memberEmails is list && data.memberEmails.size() <= 100
-          && data.memberIdByKey is map
-          // Dono mais um por e-mail: a lista da busca e o mapa de acesso andam juntos.
-          && data.memberIdByKey.keys().toSet() == data.memberEmails.toSet().union([data.ownerUid].toSet())
+          && isValidAccess()
           && data.profiles is map && data.profiles.size() <= 100
           && data.expenseById is map && data.expenseById.size() <= 1000
           && data.paymentById is map && data.paymentById.size() <= 1000;
+      }
+
+      function isValidAccess() {
+        let data = request.resource.data;
+        return data.memberIdByKey is map
+          // Um participante por contato: senao o dono ligaria alguem ao participante dele, com o Pix dele.
+          && data.memberIdByKey.values().toSet().size() == data.memberIdByKey.size()
+          // Dono mais um por e-mail: a lista da busca e o mapa de acesso andam juntos.
+          && data.memberIdByKey.keys().toSet() == data.memberEmails.toSet().union([data.ownerUid].toSet())
+          && data.get('pendingByKey', {}) is map
+          && data.memberEmails.toSet().hasAll(data.get('pendingByKey', {}).keys());
       }
 
       function isValidExpense(expense, id) {
@@ -285,7 +325,8 @@ service cloud.firestore {
       // Quem recebe confirma ou contesta. Se ele nao tem acesso ao grupo, qualquer participante confirma.
       function isReceiverSide(payment) {
         return myMemberId() == payment.toMemberId
-          || !(payment.toMemberId in resource.data.memberIdByKey.values());
+          || !(payment.toMemberId in resource.data.memberIdByKey.values())
+          || payment.toMemberId in pending().values();
       }
 
       // Quem deve envia o comprovante do que esta no plano. Pago, so quem recebe marca:
@@ -337,29 +378,105 @@ service cloud.firestore {
         let profiles = after.profiles.diff(resource.data.profiles).affectedKeys();
         return isGroupOwner()
           && changed.hasOnly(['name', 'description', 'members', 'memberEmails', 'memberIdByKey', 'profiles', 'status',
-            'plan'])
+            'plan', 'pendingByKey', 'invite'])
+          && isOwnerPendingChange()
+          && (!('invite' in after) || isValidInvite(after.invite))
           && after.memberIdByKey[request.auth.uid] == resource.data.memberIdByKey[request.auth.uid]
           && !profiles.hasAny(after.profiles.keys())
           && !profiles.hasAny(after.memberIdByKey.values());
       }
 
-      function isLeaving() {
+      // Contato novo entra como convite, e o dono nunca aceita por ninguem.
+      function isOwnerPendingChange() {
+        let before = resource.data.memberEmails.toSet();
+        let after = request.resource.data.memberEmails.toSet();
+        let added = after.difference(before);
+        let afterPending = request.resource.data.get('pendingByKey', {});
+        return afterPending.keys().toSet().hasAll(added)
+          && afterPending.diff(pending()).affectedKeys().difference(added).difference(before.difference(after)).size() == 0;
+      }
+
+      function isValidInvite(invite) {
+        return invite.keys().hasOnly(['id', 'expiresAt'])
+          && invite.id is string && invite.id.matches('^[a-f0-9]{32}$')
+          && invite.expiresAt is timestamp;
+      }
+
+      function isAccepting() {
+        return request.resource.data.get('pendingByKey', {}).diff(pending()).affectedKeys() == [myContact()].toSet()
+          && !(myContact() in request.resource.data.get('pendingByKey', {}));
+      }
+
+      // Entra pelo link: assume um nome que ninguem assumiu ou se junta como pessoa nova. Quem criou o documento em
+      // joins mostrou que conhece o link, que nunca aparece para quem esta fora do grupo.
+      function isJoining() {
+        let before = resource.data;
         let after = request.resource.data;
-        return resource.data.memberEmails.toSet().difference(after.memberEmails.toSet()) == [confirmedEmail()].toSet()
+        let added = after.memberIdByKey.diff(before.memberIdByKey).affectedKeys();
+        let contact = isMyContactIn(added);
+        let memberId = after.memberIdByKey[contact];
+        return isAuthenticated()
+          && after.diff(before).affectedKeys().hasOnly(['memberEmails', 'memberIdByKey', 'members'])
+          && request.time < before.invite.expiresAt
+          && existsAfter(/databases/$(database)/documents/groupInvites/$(before.invite.id)/joins/$(request.auth.uid))
+          && added == [contact].toSet()
+          && after.memberEmails.toSet().difference(before.memberEmails.toSet()) == [contact].toSet()
+          && before.memberEmails.toSet().difference(after.memberEmails.toSet()).size() == 0
+          && isText(memberId, 200)
+          && !(memberId in before.memberIdByKey.values())
+          && (after.members == before.members ? isInvitedPerson(memberId) : isNewPerson(memberId));
+      }
+
+      function isMyContactIn(contacts) {
+        return confirmedEmail() != '' && confirmedEmail() in contacts ? confirmedEmail() : confirmedPhone();
+      }
+
+      function isInvitedPerson(memberId) {
+        let people = get(/databases/$(database)/documents/groupInvites/$(resource.data.invite.id)).data.people;
+        return memberId in people;
+      }
+
+      function isNewPerson(memberId) {
+        let members = request.resource.data.members;
+        let person = members[members.size() - 1];
+        return memberId == 'mem_' + request.auth.uid
+          && members == resource.data.members.concat([person])
+          && person.keys().hasOnly(['id', 'name'])
+          && person.id == memberId
+          && isText(person.name, 120);
+      }
+
+      function isLeaving(changed) {
+        let after = request.resource.data;
+        return changed.hasOnly(['memberEmails', 'memberIdByKey', 'profiles', 'pendingByKey'])
+          && isValidAccess()
+          && isMyContact(myContact())
+          && resource.data.memberEmails.toSet().difference(after.memberEmails.toSet()) == [myContact()].toSet()
           && after.memberEmails.toSet().difference(resource.data.memberEmails.toSet()).size() == 0
-          && after.memberIdByKey.diff(resource.data.memberIdByKey).affectedKeys() == [confirmedEmail()].toSet()
+          && after.memberIdByKey.diff(resource.data.memberIdByKey).affectedKeys() == [myContact()].toSet()
+          && after.get('pendingByKey', {}).diff(pending()).affectedKeys().hasOnly([myContact()])
           && (after.profiles == resource.data.profiles || isOwnProfileChange());
       }
 
+      // Cada caso confere so o que ele muda: conferir o grupo inteiro sempre passaria do limite de expressoes das rules.
       function isAllowedChange() {
-        let changed = request.resource.data.diff(resource.data).affectedKeys();
-        return (changed.hasOnly(['expenseById', 'lastChange']) && isExpenseChange())
-          || (changed.hasOnly(['paymentById', 'lastChange']) && isPaymentChange())
-          || (changed.hasOnly(['profiles']) && isOwnProfileChange())
-          || (changed.hasOnly(['memberEmails', 'memberIdByKey', 'profiles']) && isLeaving())
-          || isOwnerChange(changed)
-          // Converte o grupo antigo, que so o dono via.
-          || (isGroupOwner() && !('memberIdByKey' in resource.data));
+        let data = request.resource.data;
+        let changed = data.diff(resource.data).affectedKeys();
+        return isGroupOwner()
+          ? isValidGroup()
+            // Converte o grupo antigo, que so o dono via.
+            && (!('memberIdByKey' in resource.data)
+              || (changed.hasOnly(['expenseById', 'lastChange']) && isExpenseChange())
+              || (changed.hasOnly(['paymentById', 'lastChange']) && isPaymentChange())
+              || (changed.hasOnly(['profiles']) && isOwnProfileChange())
+              || isOwnerChange(changed))
+          : isPending()
+            ? (changed.hasOnly(['pendingByKey']) ? isAccepting() : isLeaving(changed))
+            : 'expenseById' in changed
+              ? changed.hasOnly(['expenseById', 'lastChange']) && data.expenseById.size() <= 1000 && isExpenseChange()
+              : 'paymentById' in changed
+                ? changed.hasOnly(['paymentById', 'lastChange']) && data.paymentById.size() <= 1000 && isPaymentChange()
+                : changed.hasOnly(['profiles']) ? isOwnProfileChange() : isLeaving(changed);
       }
 
       allow read: if isParticipant();
@@ -368,16 +485,44 @@ service cloud.firestore {
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.memberUids == [request.auth.uid]
         && isValidGroup()
+        // Ninguem entra em um grupo sem aceitar.
+        && request.resource.data.get('pendingByKey', {}).keys().toSet() == request.resource.data.memberEmails.toSet()
+        && !('invite' in request.resource.data)
         && request.resource.data.profiles.keys().hasOnly([request.resource.data.memberIdByKey[request.auth.uid]]);
 
-      allow update: if isParticipant()
-        && request.resource.data.ownerUid == resource.data.ownerUid
+      allow update: if request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.memberUids == resource.data.memberUids
         && request.resource.data.createdAtISO == resource.data.createdAtISO
-        && isValidGroup()
-        && isAllowedChange();
+        && (isParticipant() ? isAllowedChange() : (isJoining() && isValidGroup()));
 
       allow delete: if isOwner(resource.data.ownerUid);
+    }
+
+    // Link de convite. O id e o segredo: le quem ja o tem, e ninguem lista. So o dono do grupo cria.
+    match /groupInvites/{inviteId} {
+      function isGroupInvite() {
+        let data = request.resource.data;
+        let group = getAfter(/databases/$(database)/documents/groups/$(data.groupId)).data;
+        return data.keys().hasOnly(['groupId', 'ownerUid', 'groupName', 'inviterName', 'people', 'expiresAt'])
+          && data.ownerUid == request.auth.uid
+          && group.ownerUid == request.auth.uid
+          && group.invite.id == inviteId
+          && group.invite.expiresAt == data.expiresAt
+          && isText(data.groupName, 200)
+          && isText(data.inviterName, 120)
+          && data.people is map && data.people.size() <= 100;
+      }
+
+      allow get: if isAuthenticated() && resource != null
+        && (resource.data.ownerUid == request.auth.uid || request.time < resource.data.expiresAt);
+      allow create: if isAuthenticated() && isGroupInvite();
+      allow update: if isOwner(resource.data.ownerUid) && isGroupInvite();
+      allow delete: if isOwner(resource.data.ownerUid);
+
+      match /joins/{uid} {
+        allow create: if isOwner(uid) && request.resource.data.keys().size() == 0;
+        allow delete: if isOwner(uid);
+      }
     }
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { deleteUser, onAuthStateChanged, type User } from "firebase/auth";
+import { deleteUser, onAuthStateChanged, updateProfile, type User } from "firebase/auth";
 import type { Firestore } from "firebase/firestore";
 import {
   allWritesSent,
@@ -42,8 +42,9 @@ import {
 } from "@/lib/storage/repository";
 import { buildCardPurchase, type CardPurchaseInput } from "@/lib/finance/card";
 import { generateId, getTodayISO } from "@/lib/utils";
+import type { ImportItem } from "@/lib/finance/statement";
 import { groupNews } from "@/lib/finance/settlement";
-import { normalizeEmail, watchGroups, type Viewer } from "@/lib/storage/groupStore";
+import { joinGroupFirestore, readInviteFirestore, watchGroups, type GroupInvite, type Viewer } from "@/lib/storage/groupStore";
 import { accountName, useGroupActions } from "@/context/useGroupActions";
 import type { Card, Category, SplitGroup, Transaction, TransactionStatus } from "@/types/finance";
 
@@ -68,6 +69,18 @@ interface FinanceContextValue extends FinanceStateSnapshot, GroupActions {
   /** Devolve a mensagem de erro para mostrar, ou `null`. */
   signIn: (request: SignInRequest) => Promise<string | null>;
   resetPassword: (email: string) => Promise<string | null>;
+  /** E-mail e celular confirmados, por onde os outros chamam a pessoa. */
+  myContacts: string[];
+  /** Convites de grupo à espera da resposta da pessoa. */
+  invites: SplitGroup[];
+  readInvite: (inviteId: string) => Promise<GroupInvite | null>;
+  /** Devolve a mensagem de erro para mostrar, ou `null`. */
+  joinGroup: (invite: GroupInvite, who: { memberId: string } | { name: string }) => Promise<string | null>;
+  /** Nome da conta. Quem entra pelo celular começa sem nenhum. */
+  userName: string | null;
+  saveUserName: (name: string) => Promise<string | null>;
+  /** Depois de ligar um celular à conta: os convites para ele passam a aparecer. */
+  reloadAccount: () => Promise<void>;
   /** `false` só para conta de e-mail e senha que ainda não confirmou o e-mail. */
   identityConfirmed: boolean;
   /** Consulta de novo se o e-mail foi confirmado. */
@@ -85,6 +98,8 @@ interface FinanceContextValue extends FinanceStateSnapshot, GroupActions {
   toggleTransactionStatus: (txId: string) => void;
   setTransactionsStatus: (txIds: string[], status: TransactionStatus) => void;
   deleteTransaction: (txId: string, scope?: EditScope) => void;
+  /** Lança o que veio do extrato e dá baixa nas contas que ele pagou. */
+  importStatement: (items: ImportItem[]) => void;
   saveCategory: (category: Category) => void;
   removeCategory: (categoryId: string) => void;
   importFullBackup: (snapshot: FinanceStateSnapshot) => Promise<void>;
@@ -96,7 +111,7 @@ type GroupActions = ReturnType<typeof useGroupActions>;
 
 const viewerOf = (user: User): Viewer => ({
   uid: user.uid,
-  email: user.emailVerified && user.email ? normalizeEmail(user.email) : null,
+  contacts: [user.emailVerified && user.email?.toLowerCase(), user.phoneNumber].flatMap((contact) => contact || []),
 });
 
 const EMPTY: FinanceStateSnapshot = { categories: [], recurrences: [], transactions: [], groups: [], cards: [] };
@@ -118,6 +133,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [identityConfirmed, setIdentityConfirmed] = useState(false);
   const [data, setData] = useState<FinanceStateSnapshot>(EMPTY);
+  const [invites, setInvites] = useState<SplitGroup[]>([]);
+  const [userName, setUserName] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   // Fonte da verdade entre renderizações: duas gravações seguidas não podem partir do mesmo estado antigo.
@@ -125,7 +142,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const userRef = useRef<User | null>(null);
   const loadSeq = useRef(0);
   const loadedSeq = useRef(0);
-  const groupsRef = useRef<{ latest: SplitGroup[]; stop: () => void }>({ latest: [], stop: () => {} });
+  const groupsRef = useRef<{ latest: SplitGroup[]; invites: SplitGroup[]; stop: () => void }>({ latest: [], invites: [], stop: () => {} });
 
   const notify = useCallback((next: Omit<Notice, "id">) => setNotice({ ...next, id: generateId("aviso") }), []);
 
@@ -157,12 +174,16 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           db,
           viewerOf(account),
           accountName(account),
-          (groups) => {
+          (all) => {
             if (seq !== loadSeq.current) return;
+            const before = groupsRef.current.invites;
+            const groups = all.filter((g) => !g.isInvite);
             groupsRef.current.latest = groups;
+            groupsRef.current.invites = all.filter((g) => g.isInvite);
+            setInvites(groupsRef.current.invites);
             resolve();
             if (loadedSeq.current !== seq) return;
-            const news = groupNews(dataRef.current.groups, groups, account.uid);
+            const news = groupNews([...dataRef.current.groups, ...before], all, account.uid);
             show({ ...dataRef.current, groups });
             if (news) notify({ tone: "success", text: news });
           },
@@ -254,6 +275,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       unsubscribe = onAuthStateChanged(auth, (account) => {
         userRef.current = account;
         setUser(account);
+        setUserName(account?.displayName ?? null);
+        setInvites([]);
         setIdentityConfirmed(account !== null && hasConfirmedIdentity(account));
         show(EMPTY);
         void load(account);
@@ -268,7 +291,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const signIn = async (request: SignInRequest) => {
     const { auth } = getFirebaseServices();
-    return auth ? signInWith(auth, request) : "O login ainda não foi configurado neste ambiente.";
+    if (!auth) return "O login ainda não foi configurado neste ambiente.";
+    const problem = await signInWith(auth, request);
+    // No cadastro por e-mail, o nome é gravado depois de a conta abrir.
+    if (!problem) setUserName(auth.currentUser?.displayName ?? null);
+    return problem;
   };
 
   const resetPassword = async (email: string) => {
@@ -290,6 +317,45 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     // Com o e-mail confirmado, aparecem os grupos que outras pessoas dividiram com ela.
     if (user.emailVerified) void load(user, { silent: true });
     return hasConfirmedIdentity(user);
+  };
+
+  const reloadAccount = async () => {
+    if (!user) return;
+    await user.getIdToken(true);
+    setIdentityConfirmed(hasConfirmedIdentity(user));
+    void load(user, { silent: true });
+  };
+
+  const saveUserName = async (name: string) => {
+    if (!user) return null;
+    try {
+      await updateProfile(user, { displayName: name });
+    } catch (err) {
+      console.error("Erro ao salvar o nome:", err);
+      return "Não deu pra salvar o nome. Confira a internet e tente de novo.";
+    }
+    setUserName(name);
+    return null;
+  };
+
+  const readInvite = useCallback(async (inviteId: string) => {
+    const { db } = getFirebaseServices();
+    return db ? readInviteFirestore(db, inviteId) : null;
+  }, []);
+
+  const joinGroup = async (invite: GroupInvite, who: { memberId: string } | { name: string }) => {
+    const { db } = getFirebaseServices();
+    if (!user || !db) return "Entre na sua conta primeiro.";
+    try {
+      await joinGroupFirestore(db, viewerOf(user), invite, who);
+      // Quem entrou pelo celular ainda não tem nome: vale o que acabou de escolher.
+      const name = "name" in who ? who.name : invite.people.find((p) => p.id === who.memberId)?.name;
+      if (!userName && name) void saveUserName(name);
+      return null;
+    } catch (err) {
+      console.error("Erro ao entrar no grupo:", err);
+      return "Não deu pra entrar. O nome pode já ter dono, ou o link mudou. Peça um novo pra quem chamou.";
+    }
   };
 
   const logout = async () => {
@@ -380,6 +446,41 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     sync((db, uid) => deleteCardFirestore(db, uid, cardId));
   };
 
+  const importStatement = (items: ImportItem[]) => {
+    const createdAtISO = new Date().toISOString();
+    const created = items
+      .filter((item) => item.kind === "new")
+      .map((item): Transaction => ({
+        id: item.id,
+        type: item.amountCents > 0 ? "income" : "expense",
+        nature: "variable",
+        title: item.title,
+        amountCents: Math.abs(item.amountCents),
+        dateISO: item.dateISO,
+        competenceMonth: item.dateISO.slice(0, 7),
+        status: "paid",
+        categoryId: item.categoryId,
+        createdAtISO,
+      }));
+    const settledIds = items.flatMap((item) => (item.kind === "settle" ? item.bill.transactions.map((t) => t.id) : []));
+    apply({ transactions: [...created, ...dataRef.current.transactions] });
+    sync((db, uid) => upsertBatchTransactionsFirestore(db, uid, created));
+    if (settledIds.length > 0) setTransactionsStatus(settledIds, "paid");
+    notify({
+      tone: "success",
+      text: `Extrato lançado: ${items.length} ${items.length === 1 ? "linha" : "linhas"}.`,
+      action: {
+        label: "Desfazer",
+        run: () => {
+          const ids = new Set(created.map((t) => t.id));
+          apply({ transactions: dataRef.current.transactions.filter((t) => !ids.has(t.id)) });
+          sync((db, uid) => deleteTransactionsFirestore(db, uid, [...ids]));
+          if (settledIds.length > 0) setTransactionsStatus(settledIds, "pending");
+        },
+      },
+    });
+  };
+
   const deleteTransaction = (txId: string, scope: EditScope = "single") => {
     const { transactions, recurrences } = dataRef.current;
     const target = transactions.find((t) => t.id === txId);
@@ -456,6 +557,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         retryLoad: () => void load(user),
         signIn,
         resetPassword,
+        myContacts: user ? viewerOf(user).contacts : [],
+        invites,
+        readInvite,
+        joinGroup,
+        userName,
+        saveUserName,
+        reloadAccount,
         identityConfirmed,
         refreshIdentity,
         logout,
@@ -469,6 +577,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         saveCard,
         removeCard,
         deleteTransaction,
+        importStatement,
         saveCategory,
         removeCategory,
         ...groupActions,

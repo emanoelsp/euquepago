@@ -5,14 +5,19 @@ import {
   FacebookAuthProvider,
   GoogleAuthProvider,
   linkWithCredential,
+  linkWithPhoneNumber,
   reauthenticateWithCredential,
+  reauthenticateWithPhoneNumber,
+  RecaptchaVerifier,
   reauthenticateWithPopup,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPhoneNumber,
   signInWithPopup,
   updateProfile,
   type Auth,
+  type ConfirmationResult,
   type OAuthCredential,
   type User,
 } from "firebase/auth";
@@ -24,6 +29,8 @@ export type SignInRequest =
 
 /** Só aparece depois que o app da Meta existir: antes disso o botão daria sempre erro. */
 export const isFacebookEnabled = process.env.NEXT_PUBLIC_FACEBOOK_LOGIN === "1";
+/** Só aparece depois de o dono ativar o SMS no Firebase, que é pago. */
+export const isPhoneEnabled = process.env.NEXT_PUBLIC_PHONE_LOGIN === "1";
 
 // Conta do Facebook à espera de a pessoa provar, por outra forma de entrar, que é dona do mesmo e-mail.
 let pendingFacebook: { credential: OAuthCredential; email: string; expiresAt: number } | null = null;
@@ -41,6 +48,14 @@ const MESSAGES: Record<string, string> = {
   "auth/email-already-in-use": "Já existe conta com este e-mail. Entre com a senha ou com o Google.",
   "auth/weak-password": "Escolha uma senha com pelo menos 8 caracteres.",
   "auth/password-does-not-meet-requirements": "Escolha uma senha mais forte, com letras e números.",
+  "auth/invalid-phone-number": "Confira o celular: DDD e nove dígitos.",
+  "auth/invalid-verification-code": "Código errado. Confira o SMS e tente de novo.",
+  "auth/code-expired": "O código venceu. Peça outro.",
+  "auth/credential-already-in-use": "Este celular já é de outra conta.",
+  "auth/account-exists-with-different-credential": "Este celular já é de outra conta.",
+  "auth/provider-already-linked": "Sua conta já tem um celular.",
+  "auth/quota-exceeded": "Não estamos conseguindo mandar SMS agora. Entre de outro jeito.",
+  "auth/captcha-check-failed": "A verificação de segurança falhou. Tente de novo.",
   "auth/too-many-requests": "Muitas tentativas seguidas. Espere alguns minutos e tente de novo.",
 };
 
@@ -63,13 +78,61 @@ export function hasConfirmedIdentity(user: User): boolean {
   return user.emailVerified || !usesOnlyPassword(user);
 }
 
-/** Pede o login de novo antes de uma ação sem volta. */
+/** Como a pessoa prova de novo que é ela. */
+export function identityProof(user: User): "popup" | "password" | "phone" {
+  const has = (id: string) => user.providerData.some((p) => p.providerId === id);
+  if (has(GoogleAuthProvider.PROVIDER_ID) || has(FacebookAuthProvider.PROVIDER_ID)) return "popup";
+  return has(EmailAuthProvider.PROVIDER_ID) ? "password" : "phone";
+}
+
+export type SmsCheck = { confirm: (code: string) => Promise<string | null> };
+
+/**
+ * Manda o código por SMS, para entrar, ligar o celular à conta aberta ou provar que é a mesma pessoa.
+ * `container` recebe a verificação contra robôs do Google.
+ */
+export async function sendSmsCode(
+  auth: Auth, purpose: "signIn" | "link" | "confirm", phone: string, container: HTMLElement
+): Promise<{ check: SmsCheck; error: null } | { check: null; error: string }> {
+  // Um elemento novo a cada envio: o Google não aceita usar o mesmo duas vezes.
+  const verifier = new RecaptchaVerifier(auth, container.appendChild(document.createElement("div")), { size: "invisible", badge: "inline" });
+  try {
+    const user = auth.currentUser;
+    let sent: ConfirmationResult;
+    if (purpose === "signIn") sent = await signInWithPhoneNumber(auth, phone, verifier);
+    else if (!user) return { check: null, error: "Entre na sua conta primeiro." };
+    else if (purpose === "link") sent = await linkWithPhoneNumber(user, phone, verifier);
+    else sent = await reauthenticateWithPhoneNumber(user, phone, verifier);
+    return {
+      check: {
+        confirm: async (code) => {
+          try {
+            await sent.confirm(code);
+            return null;
+          } catch (err) {
+            return describeError(err);
+          }
+        },
+      },
+      error: null,
+    };
+  } catch (err) {
+    return { check: null, error: describeError(err) ?? "O SMS não foi enviado. Tente de novo." };
+  } finally {
+    verifier.clear();
+    container.replaceChildren();
+  }
+}
+
+/** Pede o login de novo antes de uma ação sem volta. O celular é confirmado antes, por `sendSmsCode`. */
 export async function confirmIdentity(
   user: User,
   password: string
 ): Promise<{ confirmed: boolean; error: string | null }> {
   try {
-    if (usesOnlyPassword(user)) {
+    const proof = identityProof(user);
+    if (proof === "phone") return { confirmed: true, error: null };
+    if (proof === "password") {
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email ?? "", password));
     } else {
       const usesGoogle = user.providerData.some((p) => p.providerId === GoogleAuthProvider.PROVIDER_ID);

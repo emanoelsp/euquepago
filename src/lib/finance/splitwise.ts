@@ -1,7 +1,8 @@
 import { paymentState, type PaymentState } from "@/lib/finance/paymentState";
+import { formatContact, isPhone, normalizeContact } from "@/lib/contact";
 import { buildPixCode } from "@/lib/finance/pix";
 import { APP_NAME } from "@/lib/brand";
-import { formatBRL } from "@/lib/utils";
+import { formatBRL, parseBRLInputToCents } from "@/lib/utils";
 import type {
   GroupExpense,
   GroupExpenseShare,
@@ -24,25 +25,30 @@ export function splitEquallyCents(totalCents: number, memberIds: string[]): Grou
   });
 }
 
-/** "Ana, bia@email.com" vira participantes; quem vem por e-mail já ganha acesso. Repetido ou vazio não conta. */
+/** "Ana, bia@email.com, Caio 11 98888-7777" vira participantes; com contato, a pessoa recebe o convite. */
 export function membersFromNames(text: string): GroupMember[] {
-  const names = text.split(",").map((name) => name.trim().slice(0, 120));
-  const unique = names.filter((name, i) => name && names.findIndex((n) => n.toLowerCase() === name.toLowerCase()) === i);
-  return unique.map((name, i) => {
+  const entries = text.split(",").map((entry) => entry.trim().slice(0, 120));
+  const unique = entries.filter((entry, i) => entry && entries.findIndex((e) => e.toLowerCase() === entry.toLowerCase()) === i);
+  return unique.map((entry, i) => {
     const id = `mem_${i + 1}`;
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) ? { id, name: name.split("@")[0], email: name.toLowerCase() } : { id, name };
+    const [, name = "", rest = ""] = entry.match(/^(.*?)\s*(\S+@\S+|\+?[\d(][\d\s().-]{7,})$/) ?? [];
+    const contact = normalizeContact(rest);
+    return contact ? { id, name: name || (isPhone(contact) ? formatContact(contact) : contact.split("@")[0]), contact } : { id, name: entry };
   });
 }
 
-/** Conta que a pessoa pagou inteira, dividida por igual com o grupo todo. `null` se não há com quem dividir. */
-export function equalExpensePaidByMe(
-  group: SplitGroup,
-  input: Pick<GroupExpense, "id" | "title" | "amountCents" | "dateISO">
-): GroupExpense | null {
-  const me = group.members.find((m) => m.isCurrentUser);
-  if (!me || group.members.length < 2) return null;
-  const shares = splitEquallyCents(input.amountCents, group.members.map((m) => m.id));
-  return { ...input, paidByMemberId: me.id, splitMode: "equal", shares };
+/** Quanto cabe a cada um. Em partes iguais, só entre quem não ficou de fora; no valor exato, só quem tem valor escrito. */
+export function expenseShares(
+  members: Pick<GroupMember, "id">[],
+  amountCents: number,
+  split: { mode: GroupExpense["splitMode"]; excludedIds: string[]; exactTexts: Record<string, string> }
+): GroupExpense["shares"] {
+  if (split.mode === "equal") {
+    return splitEquallyCents(amountCents, members.filter((m) => !split.excludedIds.includes(m.id)).map((m) => m.id));
+  }
+  return members
+    .map((m) => ({ memberId: m.id, amountCents: parseBRLInputToCents(split.exactTexts[m.id] ?? "") }))
+    .filter((s) => s.amountCents > 0);
 }
 
 /** Id da saída que guarda a parte da pessoa em um gasto: excluir o gasto acha a saída por aqui. */
@@ -207,6 +213,9 @@ export function shareProfile(group: SplitGroup, groups: SplitGroup[], displayNam
     isConfirmed: !me || (Boolean(me.shareName) && me.pixKey !== undefined),
   };
 }
+
+export const buildInviteMessage = (groupName: string, inviterName: string, link: string) =>
+  `${inviterName} chamou você pro racha *${groupName}*.\nEntre por aqui e veja a sua parte:\n${link}\n\n_O link vale por 7 dias._`;
 
 const nameForOthers = (member?: GroupMember) => member?.shareName ?? member?.name ?? "Participante";
 

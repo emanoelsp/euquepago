@@ -1,15 +1,17 @@
 "use client";
 
 import React, { useState } from "react";
-import { LogIn } from "lucide-react";
+import { LogIn, Smartphone } from "lucide-react";
+import { PhoneCode } from "@/components/PhoneCode";
 import { Dialog } from "@/components/ui/Dialog";
 import { useFinance } from "@/context/FinanceContext";
 import { APP_SLOGAN } from "@/lib/brand";
-import { isFacebookEnabled, type SignInRequest } from "@/lib/firebase/signIn";
+import { isFacebookEnabled, isPhoneEnabled, type SignInRequest } from "@/lib/firebase/signIn";
 import { cn } from "@/lib/utils";
 
 export function SignInOptions() {
   const { signIn, resetPassword, notify } = useFinance();
+  const [byPhone, setByPhone] = useState(false);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -47,9 +49,26 @@ export function SignInOptions() {
     if (!problem) setInfo("Se houver conta com este e-mail, o link pra criar uma nova senha chega em instantes.");
   };
 
+  if (byPhone) {
+    return (
+      <div>
+        {/* Entrou: a tela troca sozinha quando a conta abre. */}
+        <PhoneCode purpose="signIn" onDone={() => {}} />
+        <button onClick={() => setByPhone(false)} className="btn mt-2 w-full text-brand hover:bg-brand-tint">
+          Entrar de outro jeito
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="space-y-2">
+        {isPhoneEnabled && (
+          <button onClick={() => setByPhone(true)} disabled={waiting} className="btn-quiet w-full">
+            <Smartphone className="h-5 w-5" /> Entrar com celular
+          </button>
+        )}
         <button onClick={() => enter({ method: "google" })} disabled={waiting} className="btn-quiet w-full">
           <GoogleLogo /> Entrar com Google
         </button>

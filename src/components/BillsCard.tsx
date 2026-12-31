@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { BillList } from "@/components/BillList";
+import { RemindButton } from "@/components/RemindButton";
 import { Note } from "@/components/ui/Note";
 import type { Bill } from "@/lib/finance/bills";
 import { formatBRL } from "@/lib/utils";
@@ -30,6 +31,7 @@ export function BillsCard({ bills, todayISO }: { bills: Bill[]; todayISO: string
                 .join(" ")}
       </p>
       <BillList bills={pending} todayISO={todayISO} />
+      <RemindButton bills={pending} todayISO={todayISO} className="mt-3 self-start" />
       {paid.length > 0 && (
         <>
           <button

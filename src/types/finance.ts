@@ -62,7 +62,10 @@ export interface Card {
 export interface GroupMember {
   id: string;
   name: string;
-  email?: string;
+  /** E-mail ou celular com que a pessoa entra no app. */
+  contact?: string;
+  /** Foi chamada e ainda não aceitou. */
+  isPending?: boolean;
   pixKey?: string;
   isCurrentUser?: boolean;
   /** Tem conta com acesso ao grupo: vê tudo e confirma o que recebe. */
@@ -122,6 +125,10 @@ export interface SplitGroup {
   payments?: GroupPayment[];
   /** Quem paga quem, congelado ao fechar o racha. O pagamento usa o mesmo id. */
   plan?: Record<string, SettlementTransfer>;
+  /** Quem está olhando foi chamado e ainda não aceitou: o grupo não entra em conta nenhuma. */
+  isInvite?: boolean;
+  /** Link que vale agora para entrar no grupo. */
+  invite?: { id: string; expiresAtISO: string };
 }
 
 export interface SettlementTransfer {
@@ -152,11 +159,6 @@ export interface ReceiptOCRResult {
 }
 
 /** O que a pessoa já digitou no lançamento rápido, ao passar para o formulário completo. */
-export interface EntryDraft {
-  title: string;
-  amountText: string;
-}
-
 /** O que o Gemini leu de um comprovante de pagamento. Campo ilegível vem vazio ou zero. */
 export interface PaymentReading {
   isPayment: boolean;

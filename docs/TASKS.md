@@ -14,21 +14,21 @@
 - [ ] Ligar o Facebook: app na Meta, provedor no console e `NEXT_PUBLIC_FACEBOOK_LOGIN=1`
 - [ ] Meta for Developers: criar o app do Facebook Login. A Meta exige política de privacidade pública
       (falta o texto, do dono) e endereço de exclusão de dados: usar `/exclusao-de-dados`
+- [ ] **Entrar com celular (dono):** plano Blaze, provedor Telefone, Brasil liberado na política de SMS e
+      `NEXT_PUBLIC_PHONE_LOGIN=1` na Vercel; depois conferir com um número real
+- [ ] Conferir o extrato com arquivos reais dos bancos (até aqui, exemplos montados)
 - [ ] Conferir o leitor com notas reais e a chave do Gemini (até aqui a resposta foi simulada).
 - [ ] `npm audit`: 6 avisos (5 altos) em Next 15 e Firebase 11; a correção pede versão maior dos dois.
 
 ### 2. Diferenças entre o produto e o código
 
 - [ ] "Conferido" gravado pelo servidor, não pela conta de quem paga (pede Admin SDK e a credencial dele)
-- [ ] Pedir que a pessoa aceite antes de o grupo aparecer para ela
-- [ ] Avisar por e-mail quem foi posto em um grupo (hoje o grupo só aparece quando a pessoa entra)
+- [ ] Mandar o convite sozinho por e-mail (Resend) e WhatsApp, quando houver domínio próprio; hoje o app abre a conversa pronta
 - [ ] Ver o comprovante: hoje a imagem não é guardada; guardar pede Storage (plano pago) e prazo para apagar
 - [ ] Cota do leitor: ignorar pontos no endereço do Gmail, em `receiptKey()` e `receiptQuotaKey.ts`
 - [ ] Levar os dados do aparelho para a nuvem no primeiro login
 - [ ] Dividir gasto do grupo por porcentagem
-- [ ] Convite para o grupo por link
-- [ ] Aviso de conta vencendo fora do app (pede servidor e cron)
-- [ ] Importar extrato do banco (OFX ou CSV)
+- [ ] Notificação com o app fechado (pede servidor, credencial do Firebase e cron); hoje quem avisa é a agenda do celular
 - [ ] Testar o Pix copia e cola em bancos reais (dono)
 
 ### 3. Base
@@ -41,6 +41,10 @@
 
 ## Concluído
 
+- [x] Lançar em uma janela só: Ler nota no topo, entrada ou saída, data, fixo, cartão e racha com outra pessoa pagando ou
+      valor de cada um; editar usa a mesma janela (`src/components/entry`) (2026-12-31)
+- [x] Convite para o grupo dentro do app, por celular ou e-mail, e por link; entrar com celular (desligado até o dono ativar o
+      SMS); sino de avisos e vencimentos na agenda do celular; importar extrato OFX e CSV (2026-12-30). As rules novas vão ao ar antes do push
 - [x] Telas em forma de nota e ações de um toque: "+" em toda tela, Paguei, Cobrar, Pagar, limite editável; grupos dentro de
       É pra Rachar, Relatórios em uma página, página inicial menor (2026-12-30)
 - [x] Cartão de crédito: parcelas, fechamento e fatura (2026-12-30); as rules novas vão ao ar antes do push

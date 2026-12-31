@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { CreditCard, Repeat, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { CreditCard, FileUp, Repeat, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { useFinance } from "@/context/FinanceContext";
 import { computePeriodMetrics } from "@/lib/finance/analytics";
 import { cn, formatBRL, getCurrentMonthKey } from "@/lib/utils";
-import { TransactionModal } from "@/components/TransactionModal";
+import { EntryDialog } from "@/components/entry/EntryDialog";
+import { useQuickEntry } from "@/context/QuickEntryContext";
 import { Dialog } from "@/components/ui/Dialog";
 import { MonthSwitcher } from "@/components/ui/MonthSwitcher";
 import { Segmented } from "@/components/ui/Segmented";
@@ -27,7 +29,7 @@ export default function LancamentosPage() {
   const [natureFilter, setNatureFilter] = useState<NatureFilter>("all");
   const [search, setSearch] = useState("");
   const [showFilters, setShowFilters] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const openEntry = useQuickEntry();
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
 
@@ -55,7 +57,12 @@ export default function LancamentosPage() {
 
   return (
     <div className="space-y-5">
-      <MonthSwitcher monthKey={monthKey} onChange={setMonthKey} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <MonthSwitcher monthKey={monthKey} onChange={setMonthKey} />
+        <Link href="/importar" className="btn-quiet">
+          <FileUp className="h-4 w-4" /> Importar extrato
+        </Link>
+      </div>
 
       <div className="flex gap-2">
         <div className="relative flex-1">
@@ -107,7 +114,7 @@ export default function LancamentosPage() {
           <p className="font-semibold">{hasFilters ? "Nada encontrado com esses filtros" : "Nenhum lançamento neste mês"}</p>
           <button
             onClick={() => {
-              if (!hasFilters) return setCreating(true);
+              if (!hasFilters) return openEntry({ monthKey });
               setSearch("");
               setTypeFilter("all");
               setNatureFilter("all");
@@ -194,9 +201,8 @@ export default function LancamentosPage() {
         </>
       )}
 
-      {creating && <TransactionModal onClose={() => setCreating(false)} defaultMonthKey={monthKey} />}
       {editing && (
-        <TransactionModal
+        <EntryDialog
           transaction={editing}
           onClose={() => setEditing(null)}
           onDelete={() => {

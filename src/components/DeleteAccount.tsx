@@ -1,16 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
+import { PhoneCode } from "@/components/PhoneCode";
 import { Dialog } from "@/components/ui/Dialog";
 import { useFinance } from "@/context/FinanceContext";
-import { usesOnlyPassword } from "@/lib/firebase/signIn";
+import { identityProof } from "@/lib/firebase/signIn";
 
 export function DeleteAccount({ onDownloadCopy }: { onDownloadCopy: () => void }) {
   const { user, deleteAccount } = useFinance();
   const [open, setOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [password, setPassword] = useState("");
-  const needsPassword = user !== null && usesOnlyPassword(user);
+  const proof = user && identityProof(user);
+  const needsPassword = proof === "password";
   const [error, setError] = useState<string | null>(null);
 
   const handleDelete = async () => {
@@ -36,6 +38,8 @@ export function DeleteAccount({ onDownloadCopy }: { onDownloadCopy: () => void }
           </p>
           <p className="mt-2 text-muted">{needsPassword
               ? "Para confirmar que é você, digite sua senha."
+              : proof === "phone"
+                ? "Para confirmar que é você, vamos mandar um código por SMS. Digitou o código, a conta é excluída."
               : "Para confirmar que é você, vamos pedir seu login mais uma vez."}
           </p>
           {needsPassword && (
@@ -62,9 +66,10 @@ export function DeleteAccount({ onDownloadCopy }: { onDownloadCopy: () => void }
             <button onClick={onDownloadCopy} disabled={deleting} className="btn-quiet">
               Baixar uma cópia antes
             </button>
-            <button onClick={handleDelete} disabled={deleting || (needsPassword && !password)} className="btn bg-outflow text-white hover:bg-outflow/90">
+            {proof === "phone" && !deleting && <PhoneCode purpose="confirm" phone={user?.phoneNumber ?? ""} onDone={() => void handleDelete()} />}
+            {proof !== "phone" && <button onClick={handleDelete} disabled={deleting || (needsPassword && !password)} className="btn bg-outflow text-white hover:bg-outflow/90">
               {deleting ? "Excluindo…" : "Excluir para sempre"}
-            </button>
+            </button>}
           </div>
         </Dialog>
       )}

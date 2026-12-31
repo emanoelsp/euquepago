@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { equalExpensePaidByMe, groupActivity, membersFromNames, ownShareId, splitEquallyCents, unlaunchedShareCents } from "@/lib/finance/splitwise";
+import { expenseShares, groupActivity, membersFromNames, ownShareId, splitEquallyCents, unlaunchedShareCents } from "@/lib/finance/splitwise";
 import type { GroupExpense, SplitGroup, Transaction } from "@/types/finance";
 
 const gasto = (id: string, cents: number): GroupExpense => ({
@@ -24,14 +24,13 @@ it("parte que já entrou pela nota não é lançada de novo", () => {
   expect(unlaunchedShareCents(grupo([...g.expenses, gasto("gasolina", 8000)]), [saida("tudo", 20000, "g")])).toBe(4000);
 });
 
-it("racha rápido: você paga tudo, divide por igual e nenhum centavo some", () => {
-  const conta = { id: "pizza", title: "Pizza", amountCents: 1001, dateISO: "2027-01-10" };
-  expect(equalExpensePaidByMe(grupo([]), conta)).toEqual({
-    ...conta, paidByMemberId: "eu", splitMode: "equal",
-    shares: [{ memberId: "eu", amountCents: 501 }, { memberId: "ana", amountCents: 500 }],
-  });
-  const sozinho = { ...grupo([]), members: grupo([]).members.slice(0, 1) };
-  expect(equalExpensePaidByMe(sozinho, conta)).toBeNull();
+it("partes iguais só entre quem divide, sem perder centavo; valor de cada um só com quem tem valor", () => {
+  const { members } = grupo([]);
+  const split = { mode: "equal" as const, excludedIds: [], exactTexts: { ana: "7,01", eu: "" } };
+  expect(expenseShares(members, 1001, split)).toEqual([{ memberId: "eu", amountCents: 501 }, { memberId: "ana", amountCents: 500 }]);
+  expect(expenseShares(members, 1001, { ...split, excludedIds: ["eu"] })).toEqual([{ memberId: "ana", amountCents: 1001 }]);
+  expect(expenseShares(members, 1001, { ...split, excludedIds: ["eu", "ana"] })).toEqual([]);
+  expect(expenseShares(members, 1001, { ...split, mode: "exact" })).toEqual([{ memberId: "ana", amountCents: 701 }]);
 });
 
 it("nomes separados por vírgula, sem vazio nem repetido", () => {

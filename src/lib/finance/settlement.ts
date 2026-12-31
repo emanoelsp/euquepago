@@ -96,9 +96,10 @@ export function groupNews(previous: SplitGroup[], next: SplitGroup[], uid: strin
     const nameOf = (id: string) => group.members.find((m) => m.id === id)?.name ?? "Alguém";
     const old = before.get(group.id);
     if (!old) {
-      if (group.ownerUid && group.ownerUid !== uid) return `${nameOf(group.ownerMemberId ?? "")} pôs você no grupo ${group.name}.`;
+      if (group.isInvite) return `${nameOf(group.ownerMemberId ?? "")} chamou você pro grupo ${group.name}. Veja nos avisos.`;
       continue;
     }
+    if (group.isInvite) continue;
     if (!old.plan && group.plan && group.ownerUid !== uid) return `O racha ${group.name} foi fechado. Veja o que falta acertar.`;
     const expense = group.expenses.find((e) => e.byUid && e.byUid !== uid && !old.expenses.some((o) => o.id === e.id));
     if (expense) return `Novo gasto em ${group.name}: ${expense.title}, ${formatBRL(expense.amountCents)}.`;

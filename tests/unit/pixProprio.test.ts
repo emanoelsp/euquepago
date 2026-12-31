@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { shareProfile } from "@/lib/finance/splitwise";
 import { fromGroupDoc } from "@/lib/storage/groupStore";
 
-const bia = { uid: "bia", email: "bia@teste.com" };
+const bia = { uid: "bia", contacts: ["bia@teste.com"] };
 const grupo = (id: string, pixDoDono?: string, profiles = {}) =>
   fromGroupDoc(
     {
@@ -34,4 +34,13 @@ test("Pix de outro grupo é só sugestão, e a escolha de cada grupo é respeita
   expect(shareProfile(casa, [casa]).isConfirmed).toBe(true);
   const semPix = grupo("churrasco", undefined, { m_bia: { shareName: "Bia", pixKey: "" } });
   expect(shareProfile(semPix, [casa])).toMatchObject({ pixKey: "", isConfirmed: true });
+});
+
+test("ninguém é ligado ao participante de quem criou, com o Pix dele", () => {
+  const criado = {
+    id: "golpe", name: "golpe", ownerUid: "eva", memberUids: ["eva"], createdAtISO: "2026-12-30", status: "open",
+    members: [{ id: "m_eva", name: "Eva" }], memberEmails: ["bia@teste.com"], memberIdByKey: { eva: "m_eva", "bia@teste.com": "m_eva" },
+    profiles: { m_eva: { shareName: "Bia", pixKey: "eva@golpe.com" } }, expenseById: {}, paymentById: {},
+  };
+  expect(() => fromGroupDoc(criado, bia)).toThrow("Participante repetido.");
 });
