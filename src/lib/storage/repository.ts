@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDocFromServer,
   getDocs,
   getDocsFromServer,
   setDoc,
@@ -113,6 +114,27 @@ export async function upsertBatchTransactionsFirestore(
     ...rules.map((rule) => (b: WriteBatch) => b.set(doc(db, "users", uid, "recurrences", rule.id), rule)),
     ...txs.map((tx) => (b: WriteBatch) => b.set(doc(db, "users", uid, "transactions", tx.id), tx)),
   ]);
+}
+
+/**
+ * Grava o que veio dos grupos e devolve o que já existia: outro aparelho da pessoa pode ter criado antes,
+ * com a categoria que ela escolheu, e isso não pode ser trocado pelo padrão.
+ */
+export async function syncGroupTransactionsFirestore(
+  db: Firestore,
+  uid: string,
+  { missing, changed, removedIds }: { missing: Transaction[]; changed: Transaction[]; removedIds: string[] }
+): Promise<Transaction[]> {
+  const ref = (id: string) => doc(db, "users", uid, "transactions", id);
+  const saved = (await Promise.all(missing.map((tx) => getDocFromServer(ref(tx.id))))).flatMap((snap) =>
+    snap.exists() ? [snap.data() as Transaction] : []
+  );
+  const savedIds = new Set(saved.map((tx) => tx.id));
+  await commitInBatches(db, [
+    ...[...missing.filter((tx) => !savedIds.has(tx.id)), ...changed].map((tx) => (b: WriteBatch) => b.set(ref(tx.id), tx)),
+    ...removedIds.map((id) => (b: WriteBatch) => b.delete(ref(id))),
+  ]);
+  return saved;
 }
 
 export async function deleteTransactionsFirestore(

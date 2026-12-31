@@ -25,6 +25,7 @@ export function GroupPeople({ group }: { group: SplitGroup }) {
   const [dialog, setDialog] = useState<{ member?: GroupMember } | null>(null);
   const isOwner = !group.ownerUid || group.ownerUid === user?.uid;
   const canInvite = isOwner && user !== null;
+  const ownerName = isOwner ? "você" : (group.members.find((m) => m.id === group.ownerMemberId)?.name ?? "quem criou o grupo");
 
   const call = (contact = "") => {
     const link = createInviteLink(group.id);
@@ -75,7 +76,19 @@ export function GroupPeople({ group }: { group: SplitGroup }) {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{m.name}</p>
                 {user && !m.isCurrentUser && <p className="truncate text-sm text-muted">{describe(m, group)}</p>}
-                {m.pixKey && <p className="truncate text-sm text-muted">Pix {m.pixKey}</p>}
+                {m.pixKey && <p className="truncate text-sm text-muted">Pix {formatContact(m.pixKey)}</p>}
+                {m.isPixNoted && m.pixKey !== m.contact && <p className="text-sm text-pending">Anotado por {ownerName}, falta {m.name} confirmar</p>}
+                {m.notedPix && (
+                  <p className="break-words text-sm text-pending">
+                    {ownerName} anotou o Pix {formatContact(m.notedPix)} pra você. Toque em Editar e diga o seu.
+                  </p>
+                )}
+                {m.extraContact && <p className="truncate text-sm text-muted">{formatContact(m.extraContact)}</p>}
+                {(isOwner || m.isCurrentUser) && (
+                  <button onClick={() => setDialog({ member: m })} aria-label={`Editar ${m.name}`} className={`${LINK} mr-4 text-brand`}>
+                    Editar
+                  </button>
+                )}
                 {canInvite && m.contact && (
                   <button
                     onClick={() => {

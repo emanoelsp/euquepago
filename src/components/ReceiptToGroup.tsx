@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import { EQUAL_SPLIT, SplitModePicker, SplitShares, type SplitChoice } from "@/components/groups/SplitShares";
+import { PayerNote } from "@/components/groups/PayerNote";
+import { useSplitExpense } from "@/components/groups/useSplitExpense";
 import { useFinance } from "@/context/FinanceContext";
 import { categoryForReceipt } from "@/lib/finance/receipt";
 import { expenseShares, membersFromNames, sharesProblem } from "@/lib/finance/splitwise";
@@ -21,11 +23,12 @@ interface Props {
   onSaved: () => void;
 }
 
-/** Leva a nota lida para um grupo: o grupo recebe o total, e as saídas da pessoa recebem só a parte dela. */
+/** Leva a nota lida para um grupo: o grupo recebe o total, e as saídas de quem pagou também. */
 export function ReceiptToGroup({
   title, amountCents, dateISO, canSave, suggestedCategory, notes, initialGroupId, onSaved,
 }: Props) {
-  const { myContacts, groups: allGroups, categories, createGroup, addGroupMembers, addGroupExpense, removeGroupExpense, notify } = useFinance();
+  const { myContacts, groups: allGroups, categories, createGroup, addGroupMembers } = useFinance();
+  const splitExpense = useSplitExpense();
   // Racha fechado não recebe gasto.
   const groups = allGroups.filter((g) => !g.plan);
   const [groupId, setGroupId] = useState(
@@ -37,7 +40,6 @@ export function ReceiptToGroup({
   const [names, setNames] = useState("");
   const [payerId, setPayerId] = useState("");
   const [split, setSplit] = useState<SplitChoice>(EQUAL_SPLIT);
-  const [addsMyShare, setAddsMyShare] = useState(true);
 
   const existing = groups.find((g) => g.id === groupId);
   const isAlone = !existing || existing.members.length < 2;
@@ -49,8 +51,7 @@ export function ReceiptToGroup({
   const me = members.find((m) => m.isCurrentUser);
   const payer = members.find((m) => m.id === payerId) ?? me ?? members[0];
   const shares = expenseShares(members, amountCents, split);
-  const shareOf = (memberId: string) => shares.find((s) => s.memberId === memberId)?.amountCents;
-  const myShareCents = me ? (shareOf(me.id) ?? 0) : 0;
+  const myShareCents = shares.find((s) => s.memberId === me?.id)?.amountCents ?? 0;
 
   const missing =
     !existing && !newName.trim()
@@ -87,22 +88,8 @@ export function ReceiptToGroup({
       splitMode: split.mode,
       shares,
     };
-    const includesMyShare = addsMyShare && myShareCents > 0;
-    addGroupExpense(
-      group,
-      expense,
-      includesMyShare
-        ? { categoryId: categoryForReceipt(categories, "expense", suggestedCategory), notes }
-        : undefined
-    );
+    splitExpense(group, expense, { categoryId: categoryForReceipt(categories, "expense", suggestedCategory), notes });
     onSaved();
-    notify({
-      tone: "success",
-      text: includesMyShare
-        ? `${formatBRL(amountCents)} em ${group.name}. Sua parte, ${formatBRL(myShareCents)}, entrou nas suas saídas.`
-        : `${formatBRL(amountCents)} em ${group.name}.`,
-      action: { label: "Desfazer", run: () => removeGroupExpense(group.id, expense.id) },
-    });
   };
 
   return (
@@ -164,7 +151,7 @@ export function ReceiptToGroup({
             <input
               id="racha-people"
               maxLength={600}
-              placeholder="Ana, Bia, Carlos"
+              placeholder="Ana, Bia 11 98888-7777"
               value={names}
               onChange={(e) => {
                 setNames(e.target.value);
@@ -189,17 +176,7 @@ export function ReceiptToGroup({
         </div>
       </div>
 
-      {myShareCents > 0 && (
-        <label className="flex min-h-11 cursor-pointer items-center gap-3">
-          <input
-            type="checkbox"
-            checked={addsMyShare}
-            onChange={(e) => setAddsMyShare(e.target.checked)}
-            className="h-5 w-5 shrink-0 accent-ink"
-          />
-          <span className="font-medium">Lançar minha parte, {formatBRL(myShareCents)}, nas minhas saídas</span>
-        </label>
-      )}
+      <PayerNote payer={payer} amountCents={amountCents} myShareCents={myShareCents} />
 
       <div>
         <button

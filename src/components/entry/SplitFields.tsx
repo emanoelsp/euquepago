@@ -2,15 +2,15 @@
 
 import React from "react";
 import Link from "next/link";
+import { PayerNote } from "@/components/groups/PayerNote";
 import { SplitShares, type SplitChoice } from "@/components/groups/SplitShares";
 import { ChoiceChips } from "@/components/ui/ChoiceChips";
-import { cn, formatBRL } from "@/lib/utils";
 import type { Category, GroupExpense, SplitGroup } from "@/types/finance";
 
 export interface SplitEntry extends SplitChoice {
   groupId: string;
   payerId: string;
-  addsMyShare: boolean;
+  /** Vale quando foi a própria pessoa que pagou. */
   categoryId: string;
 }
 
@@ -30,9 +30,9 @@ interface Props {
 
 /** Com quem, quem pagou e quanto cabe a cada um. */
 export function SplitFields({ entry, onChange, groups, group, shares, amountCents, categories, onNewGroup, onLeave }: Props) {
-  const shareOf = (memberId: string) => shares.find((s) => s.memberId === memberId)?.amountCents ?? 0;
   const me = group?.members.find((m) => m.isCurrentUser);
-  const myShareCents = me ? shareOf(me.id) : 0;
+  const myShareCents = shares.find((s) => s.memberId === me?.id)?.amountCents ?? 0;
+  const payer = group?.members.find((m) => m.id === entry.payerId);
 
   return (
     <>
@@ -67,33 +67,23 @@ export function SplitFields({ entry, onChange, groups, group, shares, amountCent
             <SplitShares members={group.members} choice={entry} onChange={onChange} shares={shares} amountCents={amountCents} />
           </div>
 
-          {myShareCents > 0 && (
-            <div className={cn("rounded-xl bg-surface px-4 pt-1", entry.addsMyShare ? "pb-4" : "pb-1")}>
-              <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
-                <input
-                  type="checkbox"
-                  checked={entry.addsMyShare}
-                  onChange={(e) => onChange({ addsMyShare: e.target.checked })}
-                  className="h-5 w-5 shrink-0 accent-brand"
-                />
-                Pôr minha parte, {formatBRL(myShareCents)}, nas minhas saídas
-              </label>
-              {entry.addsMyShare && (
-                <select
-                  aria-label="Categoria da minha parte"
-                  value={entry.categoryId}
-                  onChange={(e) => onChange({ categoryId: e.target.value })}
-                  className="field mt-1"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          )}
+          <div className="space-y-3 rounded-xl bg-surface px-4 py-3">
+            {payer && <PayerNote payer={payer} amountCents={amountCents} myShareCents={myShareCents} />}
+            {payer?.isCurrentUser && (
+              <select
+                aria-label="Categoria nas suas saídas"
+                value={entry.categoryId}
+                onChange={(e) => onChange({ categoryId: e.target.value })}
+                className="field"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </>
       )}
     </>

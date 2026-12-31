@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { expenseShares, groupActivity, sharesProblem, membersFromNames, ownShareId, splitEquallyCents, unlaunchedShareCents } from "@/lib/finance/splitwise";
-import type { GroupExpense, SplitGroup, Transaction } from "@/types/finance";
+import { expenseShares, groupActivity, sharesProblem, membersFromNames, splitEquallyCents } from "@/lib/finance/splitwise";
+import type { GroupExpense, SplitGroup } from "@/types/finance";
 
 const gasto = (id: string, cents: number): GroupExpense => ({
   id, title: id, amountCents: cents, dateISO: "2027-01-10", paidByMemberId: "eu", splitMode: "equal",
@@ -9,19 +9,6 @@ const gasto = (id: string, cents: number): GroupExpense => ({
 const grupo = (expenses: GroupExpense[]): SplitGroup => ({
   id: "g", name: "Praia", createdAtISO: "", status: "open", expenses,
   members: [{ id: "eu", name: "Você", isCurrentUser: true }, { id: "ana", name: "Ana" }],
-});
-const saida = (id: string, amountCents: number, groupId: string): Transaction => ({
-  id, type: "expense", nature: "variable", title: "x", amountCents, dateISO: "2027-01-10", competenceMonth: "2027-01",
-  status: "paid", categoryId: "cat_outros", createdAtISO: "", groupExpenseRef: { groupId, groupName: "x" },
-});
-
-it("parte que já entrou pela nota não é lançada de novo", () => {
-  const g = grupo([gasto("mercado", 10000), gasto("hotel", 30000)]);
-  expect(unlaunchedShareCents(g, [])).toBe(20000);
-  expect(unlaunchedShareCents(g, [saida(ownShareId("mercado"), 5000, "g"), saida("outra", 9000, "casa")])).toBe(15000);
-  expect(unlaunchedShareCents(g, [saida("tudo", 20000, "g")])).toBe(0);
-  // Gasto novo depois de lançar tudo: falta só a parte dele.
-  expect(unlaunchedShareCents(grupo([...g.expenses, gasto("gasolina", 8000)]), [saida("tudo", 20000, "g")])).toBe(4000);
 });
 
 it("partes iguais só entre quem divide, sem perder centavo; valor de cada um só com quem tem valor", () => {

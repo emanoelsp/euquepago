@@ -66,7 +66,13 @@ export interface GroupMember {
   contact?: string;
   /** Foi chamada e ainda não aceitou. */
   isPending?: boolean;
+  /** O outro contato, de um tipo diferente de `contact`. Só anotação: não dá acesso ao grupo. */
+  extraContact?: string;
   pixKey?: string;
+  /** Quem já entrou no app não informou o Pix: este foi o dono do grupo que anotou. */
+  isPixNoted?: boolean;
+  /** Na própria pessoa: o Pix que o dono anotou por ela, enquanto ela não disser o dela. */
+  notedPix?: string;
   isCurrentUser?: boolean;
   /** Tem conta com acesso ao grupo: vê tudo e confirma o que recebe. */
   hasAccess?: boolean;

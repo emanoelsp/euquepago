@@ -102,7 +102,10 @@ export function groupNews(previous: SplitGroup[], next: SplitGroup[], uid: strin
     if (group.isInvite) continue;
     if (!old.plan && group.plan && group.ownerUid !== uid) return `O racha ${group.name} foi fechado. Veja o que falta acertar.`;
     const expense = group.expenses.find((e) => e.byUid && e.byUid !== uid && !old.expenses.some((o) => o.id === e.id));
-    if (expense) return `Novo gasto em ${group.name}: ${expense.title}, ${formatBRL(expense.amountCents)}.`;
+    if (expense) {
+      const isMine = group.members.some((m) => m.isCurrentUser && m.id === expense.paidByMemberId);
+      return `Novo gasto em ${group.name}: ${expense.title}, ${formatBRL(expense.amountCents)}${isMine ? ", que você pagou. Entrou nas suas saídas" : ""}.`;
+    }
     const payment = group.payments?.find(
       (p) => p.byUid && p.byUid !== uid && paymentState(old.payments?.find((o) => o.id === p.id)) !== paymentState(p)
     );

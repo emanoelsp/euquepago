@@ -38,10 +38,11 @@ interface Props {
   onNewCard: () => void;
   /** Editando: o jeito de pagar e a repetição já foram decididos. */
   transaction?: Transaction;
+  canChangeStatus?: boolean;
 }
 
 /** O que falta dizer de uma entrada ou saída só da pessoa. */
-export function PersonalFields({ entry, onChange, amountCents, dateISO, categories, cards, onNewCard, transaction }: Props) {
+export function PersonalFields({ entry, onChange, amountCents, dateISO, categories, cards, onNewCard, transaction, canChangeStatus = true }: Props) {
   const [showNotes, setShowNotes] = useState(entry.notes !== "");
   const isIncome = entry.type === "income";
   const card = cards.find((c) => c.id === entry.cardId);
@@ -124,18 +125,20 @@ export function PersonalFields({ entry, onChange, amountCents, dateISO, categori
               )}
             </div>
           )}
-          <div>
-            <p className="label">{isIncome ? "Já recebeu?" : "Já pagou?"}</p>
-            <Segmented
-              label={isIncome ? "Já recebeu?" : "Já pagou?"}
-              value={entry.isPaid ? "paid" : "pending"}
-              onChange={(value) => onChange({ isPaid: value === "paid" })}
-              options={[
-                { value: "paid", label: isIncome ? "Já recebi" : "Já paguei" },
-                { value: "pending", label: isIncome ? "Falta receber" : "Falta pagar" },
-              ]}
-            />
-          </div>
+          {canChangeStatus && (
+            <div>
+              <p className="label">{isIncome ? "Já recebeu?" : "Já pagou?"}</p>
+              <Segmented
+                label={isIncome ? "Já recebeu?" : "Já pagou?"}
+                value={entry.isPaid ? "paid" : "pending"}
+                onChange={(value) => onChange({ isPaid: value === "paid" })}
+                options={[
+                  { value: "paid", label: isIncome ? "Já recebi" : "Já paguei" },
+                  { value: "pending", label: isIncome ? "Falta receber" : "Falta pagar" },
+                ]}
+              />
+            </div>
+          )}
         </>
       )}
 

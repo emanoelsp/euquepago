@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildPixCode, normalizePixKey } from "@/lib/finance/pix";
+import { buildPixCode, buildPixLink, normalizePixKey, readPixLink } from "@/lib/finance/pix";
 
 it.each([
   ["Ana@Email.com ", "ana@email.com"],
@@ -36,4 +36,14 @@ it("verificador igual ao do exemplo do manual do Pix", () => {
   expect(code).toBe(
     "00020126580014br.gov.bcb.pix0136123e4567-e12b-12d1-a456-4266554400005204000053039865802BR5913Fulano de Tal6008BRASILIA62070503***63041D3D"
   );
+});
+
+it("link do WhatsApp leva chave, nome e valor inteiros; link mexido não abre", () => {
+  const pix = { pixKey: "+5511988887777", receiverName: "José & Ana #1", amountCents: 7050 };
+  const link = buildPixLink("https://app", pix);
+  expect(link).not.toMatch(/[\s&]Ana|\+55/);
+  expect(readPixLink(new URL(link).hash)).toEqual(pix);
+  for (const hash of ["", "#", "#n=Ana&v=100", "#k=a@b.com&v=100", "#n=Ana&k=a@b.com&v=-1", "#n=Ana&k=a@b.com&v=1.5", `#n=Ana&v=1&k=${"x".repeat(201)}`]) {
+    expect(readPixLink(hash)).toBeNull();
+  }
 });

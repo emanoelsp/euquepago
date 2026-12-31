@@ -119,13 +119,16 @@ describe("grupos", () => {
       ],
     };
     const acerto = computeGroupSettlement(grupo.members, grupo.expenses);
-    const resumo = buildGroupSummary(grupo, acerto);
-    expect(resumo).toContain("pra *Emília* | Pix: emilia@pix");
+    const resumo = buildGroupSummary(grupo, acerto, "https://app");
+    expect(resumo).toContain("pra *Emília*\nPix: emilia@pix\n");
     expect(resumo).toContain("(pago por Emília)");
     expect(resumo).not.toContain("Você");
-    const cobranca = buildChargeMessage(grupo, acerto.transfers[0]);
+    const cobranca = buildChargeMessage(grupo, acerto.transfers[0], "https://app");
     expect(cobranca).toMatch(/^Oi, Bia!/);
-    expect(cobranca.replace(/\s/g, " ")).toContain("Você paga *R$ 30,00* pra *Emília*. Pix: emilia@pix");
+    expect(cobranca.replace(/\s/g, " ")).toContain("Você paga *R$ 30,00* pra *Emília*.  Pix: emilia@pix Toque pra copiar o Pix com o valor: https://app/pix#n=Em%C3%ADlia&v=3000&k=emilia%40pix");
+    // Chave que o dono anotou por quem já entrou vai com aviso.
+    const anotado = { ...grupo, members: grupo.members.map((m) => (m.id === "a" ? { ...m, isPixNoted: true } : m)) };
+    expect(buildChargeMessage(anotado, acerto.transfers[0], "https://app")).toContain("emilia@pix (anotado por quem criou o grupo, confira)");
   });
 
   it("minha posição separa o que devo do que recebo", () => {

@@ -15,7 +15,7 @@ export function GroupSettlement({ group, settlement }: { group: SplitGroup; sett
 
   const copySummary = async () => {
     try {
-      await navigator.clipboard.writeText(buildGroupSummary(group, settlement));
+      await navigator.clipboard.writeText(buildGroupSummary(group, settlement, window.location.origin));
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -25,9 +25,9 @@ export function GroupSettlement({ group, settlement }: { group: SplitGroup; sett
 
   return (
     <>
-      <TransferList group={group} onCharge={(transfer) => send(group, (ready) => buildChargeMessage(ready, transfer))} />
+      <TransferList group={group} onCharge={(transfer) => send(group, (ready) => buildChargeMessage(ready, transfer, window.location.origin), transfer.fromMemberId)} />
       <div className="mt-4 flex flex-wrap gap-2">
-        <button onClick={() => send(group, (ready) => buildGroupSummary(ready, settlement))} className="btn-primary flex-1 whitespace-nowrap px-3">
+        <button onClick={() => send(group, (ready) => buildGroupSummary(ready, settlement, window.location.origin))} className="btn-primary flex-1 whitespace-nowrap px-3">
           <Send className="h-4 w-4" /> Mandar pra turma
         </button>
         <button onClick={copySummary} className="btn-quiet shrink-0">

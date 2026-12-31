@@ -1,4 +1,5 @@
 import { buildFixedSeries } from "@/lib/finance/recurrence";
+import { groupTransactions } from "@/lib/finance/groupLedger";
 import { splitEquallyCents } from "@/lib/finance/splitwise";
 import { getCurrentMonthKey, getTodayISO, shiftMonthKey } from "@/lib/utils";
 import type { Card, Category, RecurrenceRule, SplitGroup, Transaction } from "@/types/finance";
@@ -11,7 +12,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: "cat_moradia", name: "Moradia e Contas", type: "expense", color: "#16a34a", monthlyLimitCents: 190000 },
   { id: "cat_diarias", name: "Gastos do dia a dia", type: "expense", color: "#9333ea", monthlyLimitCents: 70000 },
   { id: "cat_transporte", name: "Combustível e Transporte", type: "expense", color: "#0284c7", monthlyLimitCents: 30000 },
-  { id: "cat_outros", name: "Outros Pagamentos", type: "both", color: "#ef4444", monthlyLimitCents: 30000 },
+  { id: "cat_outros", name: "Outros Pagamentos", type: "both", color: "#ef4444", monthlyLimitCents: 180000 },
 ];
 
 /** Para quem começa do zero: limite é escolha da pessoa, não nossa. */
@@ -209,7 +210,7 @@ export function buildInitialSeedData(): {
   return {
     categories: DEFAULT_CATEGORIES,
     recurrences,
-    transactions,
+    transactions: [...transactions, ...groupTransactions(sampleGroup, DEFAULT_CATEGORIES)],
     groups: [sampleGroup],
     cards: [card],
   };

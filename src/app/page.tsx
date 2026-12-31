@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { HeroReceipt } from "@/components/landing/HeroReceipt";
-import { APP_NAME, APP_SLOGAN } from "@/lib/brand";
+import { APP_NAME, APP_SLOGAN, SITE_URL } from "@/lib/brand";
 import { buildChargeMessage } from "@/lib/finance/splitwise";
 import {
   BALANCE_CENTS,
@@ -263,7 +263,7 @@ function Groups() {
         </p>
         <div className="rounded-2xl bg-inflow-tint p-5 sm:p-8">
           <p className="ml-auto max-w-sm whitespace-pre-line break-words rounded-2xl rounded-tr-sm bg-white p-4 text-[0.95rem] leading-relaxed">
-            <WhatsAppText text={buildChargeMessage(GROUP, SETTLEMENT.transfers[0])} />
+            <WhatsAppText text={buildChargeMessage(GROUP, SETTLEMENT.transfers[0], SITE_URL)} />
           </p>
         </div>
       </div>

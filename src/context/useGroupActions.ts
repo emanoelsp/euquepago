@@ -3,13 +3,13 @@ import type { User } from "firebase/auth";
 import type { Firestore } from "firebase/firestore";
 import type { Notice } from "@/context/FinanceContext";
 import { buildPlan } from "@/lib/finance/settlement";
-import { ownShareId } from "@/lib/finance/splitwise";
+import { expenseTransaction, groupTransactionId } from "@/lib/finance/groupLedger";
 import {
   acceptInviteFirestore, addGroupMembersFirestore, createGroupFirestore, deleteGroupFirestore, leaveGroupFirestore,
   saveInviteFirestore, setGroupExpenseFirestore, setGroupPaymentFirestore, setGroupPlanFirestore, setGroupProfileFirestore,
-  setMemberAccessFirestore,
+  setMemberAccessFirestore, updateGroupMemberFirestore, type MemberNotes, type MemberProfile,
 } from "@/lib/storage/groupStore";
-import { deleteTransactionsFirestore, upsertTransactionFirestore, type FinanceStateSnapshot } from "@/lib/storage/repository";
+import type { FinanceStateSnapshot } from "@/lib/storage/repository";
 import { generateId } from "@/lib/utils";
 import type { GroupExpense, GroupMember, GroupPayment, SplitGroup, Transaction } from "@/types/finance";
 
@@ -30,6 +30,12 @@ const newInviteId = () =>
 
 /** Nome da pessoa para os outros participantes; nela mesma aparece "Você". */
 export const accountName = (user: User | null) => user?.displayName || user?.email?.split("@")[0] || "Quem criou";
+
+/** A anotação do dono na tela: o que a própria pessoa já informou continua valendo. */
+function noted(member: GroupMember, person: MemberNotes): GroupMember {
+  const ownPix = member.hasAccess && !member.isPixNoted ? member.pixKey : undefined;
+  return { ...member, ...person, pixKey: ownPix ?? person.pixKey, isPixNoted: Boolean(member.hasAccess && !ownPix && person.pixKey) };
+}
 
 /** Cada ação muda a tela na hora e grava na nuvem só o pedaço que mudou. */
 export function useGroupActions({ dataRef, userRef, apply, sync, notify }: Deps) {
@@ -104,10 +110,18 @@ export function useGroupActions({ dataRef, userRef, apply, sync, notify }: Deps)
     sync((db) => setMemberAccessFirestore(db, groupId, memberId, previous, contact));
   };
 
-  const saveMyGroupProfile = (groupId: string, profile: { shareName?: string; pixKey?: string }) => {
+  /** O que o dono anota de alguém. O que a pessoa disser de si, no app dela, vence. */
+  const updateGroupMember = (groupId: string, memberId: string, person: MemberNotes) => {
+    patch(groupId, (g) => ({ ...g, members: g.members.map((m) => (m.id === memberId ? noted(m, person) : m)) }));
+    sync((db) => updateGroupMemberFirestore(db, groupId, memberId, person));
+  };
+
+  const saveMyGroupProfile = (groupId: string, change: MemberProfile) => {
     const me = find(groupId)?.members.find((m) => m.isCurrentUser);
     if (!me) return;
-    patch(groupId, (g) => ({ ...g, members: g.members.map((m) => (m.id === me.id ? { ...m, ...profile } : m)) }));
+    // A gravação troca o perfil inteiro: o que não mudou vai junto.
+    const profile = { shareName: me.shareName, pixKey: me.pixKey, extraContact: me.extraContact, ...change };
+    patch(groupId, (g) => ({ ...g, members: g.members.map((m) => (m.id === me.id ? { ...m, ...profile, notedPix: profile.pixKey === undefined ? m.notedPix : undefined } : m)) }));
     sync((db) => setGroupProfileFirestore(db, groupId, me.id, profile));
   };
 
@@ -135,70 +149,44 @@ export function useGroupActions({ dataRef, userRef, apply, sync, notify }: Deps)
     sync((db, uid) => setGroupPaymentFirestore(db, uid, groupId, paymentId, null));
   };
 
-  const putExpense = (groupId: string, expense: GroupExpense) => {
+  const putExpense = (groupId: string, expense: GroupExpense, own?: Transaction) => {
     patch(groupId, (g) => ({ ...g, expenses: [{ ...expense, byUid: userRef.current?.uid }, ...g.expenses] }));
-    sync((db, uid) => setGroupExpenseFirestore(db, uid, groupId, expense.id, expense));
+    if (own) apply({ transactions: [own, ...dataRef.current.transactions.filter((t) => t.id !== own.id)] });
+    sync((db, uid) => setGroupExpenseFirestore(db, uid, groupId, expense.id, expense, own));
   };
 
-  const putTransaction = (tx: Transaction) => {
-    apply({ transactions: [tx, ...dataRef.current.transactions] });
-    sync((db, uid) => upsertTransactionFirestore(db, uid, tx));
+  /** Lança o gasto no grupo. Se foi a própria pessoa que pagou, o valor inteiro entra nas saídas dela. */
+  const addGroupExpense = (group: SplitGroup, expense: GroupExpense, own?: Pick<Transaction, "categoryId" | "notes">) => {
+    const isMine = group.members.some((m) => m.isCurrentUser && m.id === expense.paidByMemberId);
+    putExpense(group.id, expense, isMine ? { ...expenseTransaction(group, expense, dataRef.current.categories), ...own } : undefined);
   };
 
-  /** Lança o gasto no grupo; com `ownShare`, a parte da própria pessoa entra também nas saídas dela. */
-  const addGroupExpense = (
-    group: SplitGroup,
-    expense: GroupExpense,
-    ownShare?: Pick<Transaction, "categoryId" | "notes">
-  ) => {
-    putExpense(group.id, expense);
-    const me = group.members.find((m) => m.isCurrentUser);
-    const share = expense.shares.find((s) => s.memberId === me?.id);
-    if (!ownShare || !share) return;
-    putTransaction({
-      ...ownShare,
-      id: ownShareId(expense.id),
-      type: "expense",
-      nature: "variable",
-      title: expense.title,
-      amountCents: share.amountCents,
-      dateISO: expense.dateISO,
-      competenceMonth: expense.dateISO.slice(0, 7),
-      status: "paid",
-      groupExpenseRef: { groupId: group.id, groupName: group.name },
-      createdAtISO: new Date().toISOString(),
-    });
-  };
-
-  /** Tira o gasto do grupo e, junto, a parte que ele tinha lançado nas saídas. */
+  /** Tira o gasto do grupo e, junto, a saída que ele criou para quem pagou. */
   const removeGroupExpense = (groupId: string, expenseId: string) => {
     const expense = find(groupId)?.expenses.find((e) => e.id === expenseId);
     if (!expense) return;
-    const ownShare = dataRef.current.transactions.find((t) => t.id === ownShareId(expenseId));
+    const own = dataRef.current.transactions.find(
+      (t) => t.id === groupTransactionId(expenseId) && t.groupExpenseRef?.groupId === groupId
+    );
 
     patch(groupId, (g) => ({ ...g, expenses: g.expenses.filter((e) => e.id !== expenseId) }));
-    sync((db, uid) => setGroupExpenseFirestore(db, uid, groupId, expenseId, null));
-    if (ownShare) {
-      apply({ transactions: dataRef.current.transactions.filter((t) => t.id !== ownShare.id) });
-      sync((db, uid) => deleteTransactionsFirestore(db, uid, [ownShare.id], []));
-    }
+    if (own) apply({ transactions: dataRef.current.transactions.filter((t) => t.id !== own.id) });
+    sync((db, uid) => setGroupExpenseFirestore(db, uid, groupId, expenseId, null, own));
 
     notify({
       tone: "success",
-      text: `"${expense.title}" saiu do grupo${ownShare ? " e das suas saídas" : ""}.`,
+      text: `"${expense.title}" saiu do grupo${own ? " e das suas saídas" : ""}.`,
       action: {
         label: "Desfazer",
         run: () => {
-          if (!find(groupId)) return;
-          putExpense(groupId, expense);
-          if (ownShare) putTransaction(ownShare);
+          if (find(groupId)) putExpense(groupId, expense, own);
         },
       },
     });
   };
 
   return {
-    createGroup, removeGroup, leaveGroup, answerInvite, createInviteLink, addGroupMembers, setMemberAccess, saveMyGroupProfile, closeGroup, reopenGroup,
+    createGroup, removeGroup, leaveGroup, answerInvite, createInviteLink, addGroupMembers, updateGroupMember, setMemberAccess, saveMyGroupProfile, closeGroup, reopenGroup,
     saveGroupPayment, removeGroupPayment, addGroupExpense, removeGroupExpense,
   };
 }

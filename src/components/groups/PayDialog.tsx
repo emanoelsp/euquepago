@@ -53,7 +53,7 @@ export function PayDialog({ group, item, onClose }: { group: SplitGroup; item: T
           </button>
           <p aria-live="polite" className="mt-2 text-pretty text-sm text-muted">
             {code ? "No app do seu banco, escolha Pix copia e cola." : "No app do seu banco, cole a chave e digite o valor."} Antes de confirmar, veja se
-            o nome é o de {name}.
+            o nome é o de {name}.{receiver?.isPixNoted && pixKey !== receiver.contact && ` Esta chave foi anotada por quem criou o grupo, e ${name} ainda não confirmou.`}
           </p>
         </>
       )}

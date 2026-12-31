@@ -41,7 +41,7 @@ export function TransferList({ group, onCharge }: { group: SplitGroup; onCharge:
     });
     notify({
       tone: "success",
-      text: `Pagamento de ${names.get(transfer.fromMemberId)} pra ${names.get(transfer.toMemberId)} registrado.`,
+      text: `Pagamento de ${names.get(transfer.fromMemberId)} pra ${names.get(transfer.toMemberId)} registrado.${group.plan && transfer.toMemberId === me?.id ? " Entrou nas suas entradas." : ""}`,
     });
   };
 

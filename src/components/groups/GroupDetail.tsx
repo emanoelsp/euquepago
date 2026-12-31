@@ -12,15 +12,15 @@ import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import { useQuickEntry } from "@/context/QuickEntryContext";
 import { groupTransfers } from "@/lib/finance/settlement";
-import { computeGroupSettlement, unlaunchedShareCents } from "@/lib/finance/splitwise";
-import { cn, formatBRL, getTodayISO } from "@/lib/utils";
+import { computeGroupSettlement } from "@/lib/finance/splitwise";
+import { cn, formatBRL } from "@/lib/utils";
 import type { SplitGroup } from "@/types/finance";
 
 type Tab = "expenses" | "balances" | "people";
 
 /** Um grupo por dentro: a nota dele de um lado, os gastos e o acerto do outro. */
 export function GroupDetail({ group }: { group: SplitGroup }) {
-  const { user, transactions, closeGroup, reopenGroup, addVariableTransaction, notify } = useFinance();
+  const { user, closeGroup, reopenGroup } = useFinance();
   const [tab, setTab] = useState<Tab>(group.plan ? "balances" : "expenses");
   const openEntry = useQuickEntry();
 
@@ -28,7 +28,6 @@ export function GroupDetail({ group }: { group: SplitGroup }) {
   const names = new Map(group.members.map((m) => [m.id, m.name]));
   const me = group.members.find((m) => m.isCurrentUser);
   const netCents = me ? settlement.netBalances[me.id] : 0;
-  const toLaunchCents = unlaunchedShareCents(group, transactions);
 
   const isOwner = !group.ownerUid || group.ownerUid === user?.uid;
   const unpaid = group.plan ? groupTransfers(group).filter((t) => !t.payment || t.payment.status === "pending").length : 0;
@@ -37,20 +36,6 @@ export function GroupDetail({ group }: { group: SplitGroup }) {
     if (!window.confirm(`Fechar o racha ${group.name}? Ninguém lança mais gastos, e cada um vê quanto pagar e a quem.`)) return;
     closeGroup(group.id);
     setTab("balances");
-  };
-
-  const launchMyShare = () => {
-    addVariableTransaction({
-      type: "expense",
-      nature: "variable",
-      title: `Minha parte: ${group.name}`,
-      amountCents: toLaunchCents,
-      dateISO: getTodayISO(),
-      status: "paid",
-      categoryId: "cat_outros",
-      groupExpenseRef: { groupId: group.id, groupName: group.name },
-    });
-    notify({ tone: "success", text: `Sua parte, ${formatBRL(toLaunchCents)}, entrou nas suas saídas.` });
   };
 
   return (
@@ -107,26 +92,11 @@ export function GroupDetail({ group }: { group: SplitGroup }) {
         options={[
           { value: "expenses", label: "Gastos" },
           { value: "balances", label: "Acertar" },
-          { value: "people", label: "Pessoas" },
+          { value: "people", label: "Grupo" },
         ]}
       />
 
-      {tab === "expenses" && (
-        <>
-          {toLaunchCents > 0 && (
-            <div className="flex flex-col gap-2 rounded-2xl bg-brand-tint px-5 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-              <p>{formatBRL(toLaunchCents)} da sua parte ainda não estão nas suas saídas.</p>
-              <button
-                onClick={launchMyShare}
-                className="min-h-11 self-start font-semibold text-brand underline underline-offset-4 sm:self-auto"
-              >
-                Lançar nas saídas
-              </button>
-            </div>
-          )}
-          <GroupActivity group={group} />
-        </>
-      )}
+      {tab === "expenses" && <GroupActivity group={group} />}
 
       {tab === "balances" && (
         <div className="space-y-6">

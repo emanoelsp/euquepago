@@ -1,14 +1,20 @@
 import {
   arrayRemove, arrayUnion, collection, deleteDoc, deleteField, doc, FieldPath, getDocFromServer, getDocs, getDocsFromServer,
-  onSnapshot, query, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentData, type Firestore,
+  onSnapshot, query, runTransaction, setDoc, Timestamp, updateDoc, where, writeBatch, type DocumentData, type Firestore,
 } from "firebase/firestore";
-import type { GroupExpense, GroupMember, GroupPayment, SettlementTransfer, SplitGroup } from "@/types/finance";
+import type { GroupExpense, GroupMember, GroupPayment, SettlementTransfer, SplitGroup, Transaction } from "@/types/finance";
 
 /** Quem está olhando. Só contato confirmado, o e-mail antes do celular: é ele que dá acesso aos grupos dos outros. */
 export interface Viewer {
   uid: string;
   contacts: string[];
 }
+
+/** O que o dono anota de alguém. */
+export type MemberNotes = Pick<GroupMember, "name" | "pixKey" | "extraContact">;
+
+/** O que cada pessoa diz de si. */
+export type MemberProfile = Pick<GroupMember, "shareName" | "pixKey" | "extraContact">;
 
 interface GroupDoc {
   id: string;
@@ -18,11 +24,11 @@ interface GroupDoc {
   memberUids: string[];
   createdAtISO: string;
   status: SplitGroup["status"];
-  members: { id: string; name: string; pixKey?: string }[];
+  members: { id: string; name: string; pixKey?: string; extraContact?: string }[];
   /** E-mails e celulares; o nome é de quando só havia e-mail. */
   memberEmails: string[];
   memberIdByKey: Record<string, string>;
-  profiles: Record<string, { shareName?: string; pixKey?: string }>;
+  profiles: Record<string, MemberProfile>;
   expenseById: Record<string, GroupExpense>;
   paymentById: Record<string, GroupPayment>;
   plan?: Record<string, SettlementTransfer>;
@@ -45,12 +51,12 @@ export function toGroupDoc(group: SplitGroup, uid: string, ownerName: string): G
     createdAtISO: group.createdAtISO,
     status: group.plan ? "settled" : "open",
     members: group.members.map((m) =>
-      m === me ? { id: m.id, name: m.shareName || ownerName } : { id: m.id, name: m.name, pixKey: m.pixKey }
+      m === me ? { id: m.id, name: m.shareName || ownerName } : { id: m.id, name: m.name, pixKey: m.pixKey, extraContact: m.extraContact }
     ),
     memberEmails: [...byContact.keys()],
     pendingByKey: Object.fromEntries(byContact),
     memberIdByKey: { ...Object.fromEntries(byContact), [uid]: me?.id ?? "" },
-    profiles: me ? { [me.id]: { shareName: me.shareName || undefined, pixKey: me.pixKey || undefined } } : {},
+    profiles: me ? { [me.id]: { shareName: me.shareName || undefined, pixKey: me.pixKey || undefined, extraContact: me.extraContact } } : {},
     expenseById: Object.fromEntries(group.expenses.map((e) => [e.id, e])),
     paymentById: Object.fromEntries((group.payments ?? []).map((p) => [p.id, p])),
     plan: group.plan,
@@ -65,7 +71,7 @@ const areOptionalTexts = (...values: unknown[]) => values.every((v) => v === und
 /** As rules só conferem o formato: 2026-99-99 passa por elas e quebraria ao virar texto. */
 const isDate = (value: unknown) =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
-const isUsableMember = (m: GroupDoc["members"][number]) => areTexts(m?.id, m?.name) && areOptionalTexts(m.pixKey);
+const isUsableMember = (m: GroupDoc["members"][number]) => areTexts(m?.id, m?.name) && areOptionalTexts(m.pixKey, m.extraContact);
 const isUsableTransfer = (t: SettlementTransfer, ids: Set<string>) =>
   isCents(t?.amountCents) && ids.has(t.fromMemberId) && ids.has(t.toMemberId);
 const isUsablePayment = (p: GroupPayment, ids: Set<string>) =>
@@ -122,7 +128,7 @@ export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
     plan: group.plan && Object.fromEntries(Object.entries(group.plan).filter(([, t]) => isUsableTransfer(t, ids))),
     members: members.map((m): GroupMember => {
       const saved = group.profiles[m.id];
-      const profile = areOptionalTexts(saved?.shareName, saved?.pixKey) ? saved : undefined;
+      const profile = areOptionalTexts(saved?.shareName, saved?.pixKey, saved?.extraContact) ? saved : undefined;
       const isMe = m.id === myId;
       const contact = isMe && myKey !== viewer.uid ? myKey : contacts.get(m.id);
       const isPending = contact !== undefined && contact in pending;
@@ -131,8 +137,11 @@ export function fromGroupDoc(data: DocumentData, viewer: Viewer): SplitGroup {
         id: m.id,
         name: isMe ? "Você" : (shareName ?? m.name),
         shareName,
-        // Quem entrou informa o próprio Pix. O que o dono anotou só vale para quem não entrou: ele poderia pôr o dele.
-        pixKey: profile?.pixKey ?? (isMe || (contact !== undefined && !isPending) ? undefined : m.pixKey),
+        // O que a própria pessoa informou vence. O que o dono anotou por quem já entrou aparece com aviso: podia ser a chave dele.
+        pixKey: profile?.pixKey ?? (isMe ? undefined : m.pixKey),
+        ...(!isMe && profile?.pixKey === undefined && m.pixKey && contact !== undefined && !isPending && { isPixNoted: true }),
+        ...(isMe && profile?.pixKey === undefined && m.pixKey && { notedPix: m.pixKey }),
+        extraContact: profile?.extraContact ?? m.extraContact,
         contact,
         ...(isPending && { isPending }),
         hasAccess: (contact !== undefined && !isPending) || m.id === ownerMemberId,
@@ -167,23 +176,27 @@ export function watchGroups(
   db: Firestore,
   viewer: Viewer,
   ownerName: string,
-  onGroups: (groups: SplitGroup[]) => void,
+  /** `isFresh`: o servidor já respondeu; antes disso, a cópia do aparelho pode estar velha. */
+  onGroups: (groups: SplitGroup[], isFresh: boolean) => void,
   /** Sem os grupos dos outros, o resto segue: `isShared` diz qual busca falhou. */
   onError: (error: Error, isShared: boolean) => void
 ): () => void {
   const sources = [ownGroups(db, viewer.uid), ...viewer.contacts.map((contact) => sharedGroups(db, contact))];
   const results: (SplitGroup[] | undefined)[] = sources.map(() => undefined);
+  const fresh = sources.map(() => false);
   const converting = new Set<string>();
 
   const emit = () => {
     if (results.some((r) => r === undefined)) return;
-    onGroups([...new Map(results.flatMap((r) => r ?? []).map((g) => [g.id, g])).values()].sort(newestFirst));
+    onGroups([...new Map(results.flatMap((r) => r ?? []).map((g) => [g.id, g])).values()].sort(newestFirst), fresh.every(Boolean));
   };
 
   const stops = sources.map((source, i) =>
     onSnapshot(
       source,
+      { includeMetadataChanges: true },
       (snap) => {
+        fresh[i] = !snap.metadata.fromCache;
         results[i] = snap.docs.flatMap((d) => readGroup(d.data(), viewer));
         emit();
         if (snap.metadata.fromCache) return;
@@ -218,15 +231,25 @@ export async function deleteGroupFirestore(db: Firestore, groupId: string, invit
 
 const change = (id: string, byUid: string) => ({ id, byUid });
 
-/** `null` apaga. Muda só este gasto: o que outra pessoa lançar ao mesmo tempo continua lá. */
+/**
+ * `null` apaga. Muda só este gasto: o que outra pessoa lançar ao mesmo tempo continua lá.
+ * A saída de quem pagou vai junto: separadas, outro aparelho veria uma sem a outra.
+ */
 export async function setGroupExpenseFirestore(
-  db: Firestore, uid: string, groupId: string, expenseId: string, expense: GroupExpense | null
+  db: Firestore, uid: string, groupId: string, expenseId: string, expense: GroupExpense | null, own?: Transaction
 ) {
-  await updateDoc(
+  const batch = writeBatch(db);
+  batch.update(
     groupRef(db, groupId),
     new FieldPath("expenseById", expenseId), expense ? { ...expense, byUid: uid } : deleteField(),
     "lastChange", change(expenseId, uid)
   );
+  if (own) {
+    const ownRef = doc(db, "users", uid, "transactions", own.id);
+    if (expense) batch.set(ownRef, own);
+    else batch.delete(ownRef);
+  }
+  await batch.commit();
 }
 
 export async function setGroupPaymentFirestore(
@@ -247,9 +270,20 @@ export async function addGroupMembersFirestore(db: Firestore, groupId: string, m
   ]);
   await updateDoc(
     groupRef(db, groupId),
-    "members", arrayUnion(...members.map(({ id, name, pixKey }) => ({ id, name, ...(pixKey && { pixKey }) }))),
+    "members", arrayUnion(...members.map(({ id, name, pixKey, extraContact }) => ({ id, name, ...(pixKey && { pixKey }), ...(extraContact && { extraContact }) }))),
     ...(invited.length > 0 ? ["memberEmails", arrayUnion(...invited.map((m) => m.contact)), ...access] : [])
   );
+}
+
+/** O que o dono anota de alguém do grupo. Lê antes de gravar: alguém pode estar entrando pelo link agora. */
+export async function updateGroupMemberFirestore(
+  db: Firestore, groupId: string, memberId: string, person: MemberNotes
+) {
+  const ref = groupRef(db, groupId);
+  await runTransaction(db, async (tx) => {
+    const members = (await tx.get(ref)).data()?.members as GroupDoc["members"];
+    tx.update(ref, { members: members.map((m) => (m.id === memberId ? { id: m.id, ...person } : m)) });
+  });
 }
 
 /** Troca, chama ou tira (`next` nulo) um participante. Quem sai leva o nome e o Pix, e o link do grupo deixa de valer. */
@@ -361,7 +395,7 @@ async function removeContact(db: Firestore, groupId: string, memberId: string, c
 }
 
 export async function setGroupProfileFirestore(
-  db: Firestore, groupId: string, memberId: string, profile: { shareName?: string; pixKey?: string }
+  db: Firestore, groupId: string, memberId: string, profile: MemberProfile
 ) {
   await updateDoc(groupRef(db, groupId), new FieldPath("profiles", memberId), profile);
 }

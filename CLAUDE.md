@@ -35,8 +35,14 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 - Entrada pendente aparece nas listas como "A receber", mas só soma em entradas e saldo depois de marcada como
   recebida; saída conta desde que é lançada (decisão do dono, 2026-12-29).
 - Data é texto `YYYY-MM-DD`; `competenceMonth` (`YYYY-MM`) sempre sai de `dateISO`.
-- Nota ou gasto de grupo: o grupo recebe o total e as saídas da pessoa só a parte dela, com `groupExpenseRef`; é por ele que
-  `unlaunchedShareCents` evita contar a mesma parte duas vezes.
+- Gasto de grupo entra inteiro nas saídas de quem pagou, não importa quem lançou. Acerto vira entrada de quem recebe e saída de
+  quem paga só com o racha fechado e o pagamento confirmado (decisão do dono, 2026-12-31). Quem calcula é `groupLedger.ts`, e quem
+  grava é o app da própria pessoa ao ver o grupo mudar: ninguém alcança as finanças de outro. O id sai do gasto ou do
+  pagamento (`tx_gexp_`, `tx_plan_`, `tx_pay_`); valor e data desses lançamentos só mudam pelo grupo.
+- O Pix que a própria pessoa informa vence sempre. O que o dono anota por quem já entrou vale até ela informar o dela, e aparece
+  marcado (`isPixNoted`) para quem vai pagar: podia ser a chave do dono (decisão do dono, 2026-12-31).
+- O contato com que a pessoa entra no app não se edita; `extraContact` é só anotação e nunca dá acesso ao grupo.
+- WhatsApp não aceita botão na mensagem: o Pix vai como link para `/pix#...`, que copia o código. Os dados ficam depois do #.
 - Limite do leitor (30 por dia) fica em `firestore.rules`, na coleção `receiptUsage`, por código do e-mail confirmado (ou do
   Facebook, ou do celular), nunca por `uid`. O código é calculado em `receiptKey()` e em `receiptQuotaKey.ts`: mude os dois juntos.
   `delete` só vale para dia encerrado.

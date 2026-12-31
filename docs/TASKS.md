@@ -45,6 +45,10 @@
 
 ## Concluído
 
+- [x] Aba Grupo (antes Pessoas) com perfil editável: segundo contato e Pix; cobrança no WhatsApp com link que copia o Pix (`/pix`) e
+      direto na conversa de quem tem celular (2026-12-31). As rules novas vão ao ar antes do push
+- [x] Quem paga a conta do grupo tem o valor inteiro nas saídas, mesmo lançada por outra pessoa; o acerto vira entrada com o racha
+      fechado e o pagamento confirmado (`groupLedger.ts`). Pessoa do grupo com nome, WhatsApp ou e-mail e Pix, editável (2026-12-31)
 - [x] Telas conferidas em 320, 360 e 390 px, nos motores do Android e do iPhone: datas dos relatórios, valores compridos,
       nomes em É pra Rachar e botões que quebravam (2026-12-31)
 - [x] Valor de cada um também em Ler nota, e à vista no topo da janela de lançar; celular só entra em conta com e-mail

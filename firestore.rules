@@ -16,8 +16,9 @@ rules_version = '2';
 // receiptUsage/{codigo}/days/{AAAA-MM-DD}  receipts: leituras de nota no dia (so sobe, ate 30); o codigo
 //                                e o SHA-256 da identidade confirmada, ver receiptKey()
 // groups/{id}                    id, name, ownerUid e memberUids (so o dono, imutaveis), createdAtISO, status,
-//                                members [{id, name, pixKey?}], memberEmails [e-mail ou celular +55...],
-//                                memberIdByKey {uid do dono ou contato: participante}, profiles {participante: {shareName?, pixKey?}},
+//                                members [{id, name, pixKey?, extraContact?}], memberEmails [e-mail ou celular +55...],
+//                                memberIdByKey {uid do dono ou contato: participante}, profiles {participante: {shareName?, pixKey?,
+//                                extraContact?}},
 //                                expenseById {id: gasto}, paymentById {id: pagamento}; opcionais: description,
 //                                plan {id: {fromMemberId, toMemberId, amountCents}}, lastChange {id, byUid}, pendingByKey {contato: participante que ainda
 //                                nao aceitou}, invite {id, expiresAt} (link que vale agora)
@@ -361,13 +362,14 @@ service cloud.firestore {
                 && (isGroupOwner() || before[id].get('byUid', '') == request.auth.uid)));
       }
 
-      // Cada um cuida do proprio nome e Pix.
+      // Cada um cuida do proprio nome, Pix e segundo contato (anotacao: nao da acesso).
       function isOwnProfileChange() {
         let after = request.resource.data.profiles;
         return after.diff(resource.data.profiles).affectedKeys().hasOnly([myMemberId()])
           && (!(myMemberId() in after)
-            || (after[myMemberId()].keys().hasOnly(['shareName', 'pixKey'])
+            || (after[myMemberId()].keys().hasOnly(['shareName', 'pixKey', 'extraContact'])
               && isOptionalText(after[myMemberId()], 'shareName', 120)
+              && isOptionalText(after[myMemberId()], 'extraContact', 200)
               && isOptionalText(after[myMemberId()], 'pixKey', 200)));
       }
 

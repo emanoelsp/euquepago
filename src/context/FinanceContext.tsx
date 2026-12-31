@@ -34,6 +34,7 @@ import {
   loadLocalState,
   restoreBackupFirestore,
   saveLocalState,
+  syncGroupTransactionsFirestore,
   upsertBatchTransactionsFirestore,
   upsertCardFirestore,
   upsertCategoryFirestore,
@@ -43,6 +44,7 @@ import {
 import { buildCardPurchase, type CardPurchaseInput } from "@/lib/finance/card";
 import { generateId, getTodayISO } from "@/lib/utils";
 import type { ImportItem } from "@/lib/finance/statement";
+import { syncGroupTransactions } from "@/lib/finance/groupLedger";
 import { groupNews } from "@/lib/finance/settlement";
 import { joinGroupFirestore, readInviteFirestore, watchGroups, type GroupInvite, type Viewer } from "@/lib/storage/groupStore";
 import { accountName, useGroupActions } from "@/context/useGroupActions";
@@ -142,7 +144,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const userRef = useRef<User | null>(null);
   const loadSeq = useRef(0);
   const loadedSeq = useRef(0);
-  const groupsRef = useRef<{ latest: SplitGroup[]; invites: SplitGroup[]; stop: () => void }>({ latest: [], invites: [], stop: () => {} });
+  /** Os lançamentos vieram do servidor: com a cópia do aparelho, faltar um não quer dizer que ele não existe. */
+  const hasFreshTransactions = useRef(false);
+  const groupsRef = useRef<{ latest: SplitGroup[]; invites: SplitGroup[]; isFresh: boolean; stop: () => void }>({ latest: [], invites: [], isFresh: false, stop: () => {} });
 
   const notify = useCallback((next: Omit<Notice, "id">) => setNotice({ ...next, id: generateId("aviso") }), []);
 
@@ -174,8 +178,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           db,
           viewerOf(account),
           accountName(account),
-          (all) => {
+          (all, isFresh) => {
             if (seq !== loadSeq.current) return;
+            groupsRef.current.isFresh = isFresh;
             const before = groupsRef.current.invites;
             const groups = all.filter((g) => !g.isInvite);
             groupsRef.current.latest = groups;
@@ -208,6 +213,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     async (account: User | null, { silent = false } = {}) => {
       const seq = ++loadSeq.current;
       groupsRef.current.stop();
+      groupsRef.current.isFresh = false;
       if (!silent) setStatus("loading");
       try {
         const { db } = getFirebaseServices();
@@ -222,6 +228,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         if (seq !== loadSeq.current) return;
 
         const { fromCache, ...snapshot } = loaded;
+        hasFreshTransactions.current = !fromCache;
         // Grupo que chegou enquanto o resto carregava já está em `latest`.
         show(account ? { ...snapshot, groups: groupsRef.current.latest } : snapshot);
         loadedSeq.current = seq;
@@ -288,6 +295,28 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       following.stop();
     };
   }, [load, show]);
+
+  // Saídas e entradas que nascem dos grupos. Outra pessoa pode lançar "foi você que pagou" ou confirmar um acerto, e ela
+  // não alcança as finanças de ninguém: quem grava é sempre o app da própria pessoa, ao ver o grupo mudar.
+  useEffect(() => {
+    if (status !== "ready") return;
+    if (user && !(groupsRef.current.isFresh && hasFreshTransactions.current)) return;
+    const { groups, transactions, categories } = dataRef.current;
+    const changes = syncGroupTransactions(groups, transactions, categories);
+    const { missing, changed, removedIds } = changes;
+    if (missing.length + changed.length + removedIds.length === 0) return;
+    const removed = new Set(removedIds);
+    apply({ transactions: upsertById(transactions.filter((t) => !removed.has(t.id)), [...missing, ...changed]) });
+    const { db } = getFirebaseServices();
+    if (!user || !db) return;
+    const seq = loadSeq.current;
+    syncGroupTransactionsFirestore(db, user.uid, changes)
+      .then((saved) => {
+        if (saved.length > 0 && seq === loadSeq.current) apply({ transactions: upsertById(dataRef.current.transactions, saved) });
+      })
+      // Sem recarregar: a tela já está certa, e na próxima abertura o app tenta de novo.
+      .catch((err) => console.error("Erro ao gravar o que veio dos grupos:", err));
+  }, [apply, data.groups, data.transactions, status, user]);
 
   const signIn = async (request: SignInRequest) => {
     const { auth } = getFirebaseServices();

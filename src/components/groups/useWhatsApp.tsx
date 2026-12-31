@@ -3,16 +3,22 @@
 import React, { useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
 import { useFinance } from "@/context/FinanceContext";
+import { isPhone } from "@/lib/contact";
 import { shareProfile } from "@/lib/finance/splitwise";
 import { openWhatsApp } from "@/lib/whatsapp";
 import type { SplitGroup } from "@/types/finance";
+
+const phoneOf = (group: SplitGroup, memberId?: string) => {
+  const member = group.members.find((m) => m.id === memberId);
+  return [member?.extraContact, member?.contact].find((contact) => contact && isPhone(contact));
+};
 
 type BuildMessage = (group: SplitGroup) => string;
 
 /** Manda a mensagem na hora. Na primeira vez em cada grupo, a pessoa confirma nome e Pix antes de qualquer envio. */
 export function useWhatsApp() {
   const { user, groups, saveMyGroupProfile } = useFinance();
-  const [asking, setAsking] = useState<{ group: SplitGroup; build?: BuildMessage } | null>(null);
+  const [asking, setAsking] = useState<{ group: SplitGroup; build?: BuildMessage; toMemberId?: string } | null>(null);
   const profileFor = (group: SplitGroup) => shareProfile(group, groups, user?.displayName ?? undefined);
 
   /** Grava e devolve o grupo pronto para virar mensagem, sem esperar a tela atualizar. */
@@ -21,9 +27,10 @@ export function useWhatsApp() {
     return { ...group, members: group.members.map((m) => (m.isCurrentUser ? { ...m, shareName, pixKey } : m)) };
   };
 
-  const send = (group: SplitGroup, build: BuildMessage) => {
-    if (profileFor(group).isConfirmed) openWhatsApp(build(group));
-    else setAsking({ group, build });
+  /** Com `toMemberId` e o celular dela, abre direto a conversa da pessoa. */
+  const send = (group: SplitGroup, build: BuildMessage, toMemberId?: string) => {
+    if (profileFor(group).isConfirmed) openWhatsApp(build(group), phoneOf(group, toMemberId));
+    else setAsking({ group, build, toMemberId });
   };
 
   const dialog = asking && (
@@ -34,7 +41,7 @@ export function useWhatsApp() {
       onClose={() => setAsking(null)}
       onSave={(shareName, pixKey) => {
         const ready = withProfile(asking.group, shareName, pixKey);
-        if (asking.build) openWhatsApp(asking.build(ready));
+        if (asking.build) openWhatsApp(asking.build(ready), phoneOf(ready, asking.toMemberId));
         setAsking(null);
       }}
     />
@@ -78,7 +85,7 @@ function ShareProfileDialog({
             Sua chave Pix <span className="font-normal text-muted">(se quiser)</span>
           </label>
           <input id="share-pix" maxLength={120} value={pix} onChange={(e) => setPix(e.target.value)} className="field" />
-          <p className="mt-1.5 text-sm text-muted">Com ela, a cobrança vai com o Pix copia e cola já no valor certo.</p>
+          <p className="mt-1.5 text-sm text-muted">Com ela, a cobrança vai com um link que copia o Pix já no valor certo.</p>
         </div>
         <button type="submit" disabled={!name.trim()} className="btn-primary min-h-14 w-full text-base">
           {action}

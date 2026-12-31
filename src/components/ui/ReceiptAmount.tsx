@@ -6,6 +6,7 @@ export function ReceiptAmount({
   id,
   label = "Quanto foi?",
   autoFocus = true,
+  readOnly = false,
   value,
   onChange,
   children,
@@ -13,6 +14,7 @@ export function ReceiptAmount({
   id: string;
   label?: string;
   autoFocus?: boolean;
+  readOnly?: boolean;
   value: string;
   onChange: (value: string) => void;
   children?: React.ReactNode;
@@ -30,6 +32,7 @@ export function ReceiptAmount({
           autoComplete="off"
           data-autofocus={autoFocus || undefined}
           placeholder="0,00"
+          readOnly={readOnly}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           className={cn(

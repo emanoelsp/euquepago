@@ -6,6 +6,7 @@ import { CreditCard, FileUp, Repeat, Search, SlidersHorizontal, Trash2 } from "l
 import { CategoryIcon } from "@/components/ui/CategoryIcon";
 import { useFinance } from "@/context/FinanceContext";
 import { computePeriodMetrics } from "@/lib/finance/analytics";
+import { isManagedByGroup } from "@/lib/finance/groupLedger";
 import { cn, formatBRL, getCurrentMonthKey } from "@/lib/utils";
 import { EntryDialog } from "@/components/entry/EntryDialog";
 import { useQuickEntry } from "@/context/QuickEntryContext";
@@ -23,7 +24,7 @@ function formatDay(dateISO: string): string {
 }
 
 export default function LancamentosPage() {
-  const { transactions, categories, toggleTransactionStatus, deleteTransaction } = useFinance();
+  const { transactions, categories, groups, toggleTransactionStatus, deleteTransaction } = useFinance();
   const [monthKey, setMonthKey] = useState(getCurrentMonthKey);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all");
   const [natureFilter, setNatureFilter] = useState<NatureFilter>("all");
@@ -152,7 +153,7 @@ export default function LancamentosPage() {
                             <span className="flex items-center gap-1.5 text-sm text-muted">
                               <span className="truncate">
                                 {category?.name ?? "Sem categoria"}
-                                {tx.groupExpenseRef && `, sua parte em ${tx.groupExpenseRef.groupName}`}
+                                {tx.groupExpenseRef && `, grupo ${tx.groupExpenseRef.groupName}`}
                               </span>
                               {tx.cardId && (
                                 <span className="flex shrink-0 items-center gap-1">
@@ -176,6 +177,7 @@ export default function LancamentosPage() {
                         </span>
                         <button
                           onClick={() => toggleTransactionStatus(tx.id)}
+                          disabled={isManagedByGroup(tx, groups)}
                           aria-pressed={isPaid}
                           className="flex min-h-11 min-w-[5.5rem] items-center justify-end sm:justify-center"
                         >
@@ -186,7 +188,8 @@ export default function LancamentosPage() {
                         </div>
                         <button
                           onClick={() => requestDelete(tx)}
-                          className="btn-icon hidden sm:inline-flex"
+                          disabled={isManagedByGroup(tx, groups)}
+                          className="btn-icon hidden disabled:invisible sm:inline-flex"
                           aria-label={`Excluir ${tx.title}`}
                         >
                           <Trash2 className="h-4 w-4" />

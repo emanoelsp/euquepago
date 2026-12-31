@@ -15,6 +15,7 @@ import { ReceiptAmount } from "@/components/ui/ReceiptAmount";
 import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import { isValidDateISO } from "@/lib/finance/receipt";
+import { isManagedByGroup } from "@/lib/finance/groupLedger";
 import { withDay } from "@/lib/finance/recurrence";
 import { expenseShares, sharesProblem } from "@/lib/finance/splitwise";
 import { formatAmountInput, formatBRL, formatDateBR, generateId, getTodayISO, parseBRLInputToCents } from "@/lib/utils";
@@ -65,11 +66,11 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
     groupId: initialGroupId ?? groups[0]?.id ?? "",
     payerId: "",
     ...EQUAL_SPLIT,
-    addsMyShare: true,
     categoryId: "cat_outros",
   });
   const [creating, setCreating] = useState<"card" | "group" | null>(null);
 
+  const isManaged = transaction !== undefined && isManagedByGroup(transaction, allGroups);
   const { type } = personal;
   const options = categories.filter((c) => c.type === "both" || c.type === (isSplit ? "expense" : type));
   const idOf = (categoryId: string) => options.find((c) => c.id === categoryId)?.id ?? options[0]?.id ?? "cat_outros";
@@ -144,7 +145,7 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
           splitMode: split.mode,
           shares,
         },
-        split.addsMyShare ? idOf(split.categoryId) : undefined
+        { categoryId: idOf(split.categoryId) }
       );
     }
     onClose();
@@ -166,7 +167,7 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
             </Link>
           )}
           {isSplit && <SplitModePicker mode={split.mode} onChange={(mode) => setSplit((entry) => ({ ...entry, mode }))} />}
-          {!isSplit && !transaction?.cardId && (
+          {!isSplit && !transaction?.cardId && !isManaged && (
             <Segmented
               label="Entrada ou saída"
               value={type}
@@ -178,8 +179,19 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
             />
           )}
 
-          <ReceiptAmount id="quick-amount" autoFocus={!transaction} value={amountText} onChange={setAmountText}>
-            {transaction?.cardId ? (
+          <ReceiptAmount id="quick-amount" autoFocus={!transaction} readOnly={isManaged} value={amountText} onChange={setAmountText}>
+            {isManaged && transaction?.groupExpenseRef ? (
+              <p className="mt-3 text-sm">
+                {formatDateBR(dateISO)}, do grupo {transaction.groupExpenseRef.groupName}. O valor e a data mudam por lá.{" "}
+                <Link
+                  href={`/e-pra-rachar?grupo=${transaction.groupExpenseRef.groupId}`}
+                  onClick={onClose}
+                  className="flex min-h-11 w-fit items-center font-semibold underline underline-offset-4"
+                >
+                  Abrir o grupo
+                </Link>
+              </p>
+            ) : transaction?.cardId ? (
               <p className="mt-3 text-sm">
                 Compra de {formatDateBR(transaction.purchaseDateISO ?? dateISO)}, na fatura que vence em {formatDateBR(dateISO)}.
               </p>
@@ -241,10 +253,11 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
               cards={cards}
               onNewCard={() => setCreating("card")}
               transaction={transaction}
+              canChangeStatus={!isManaged}
             />
           )}
 
-          {onDelete && (
+          {onDelete && !isManaged && (
             <button type="button" onClick={onDelete} className="btn w-full text-outflow hover:bg-outflow-tint">
               Excluir lançamento
             </button>

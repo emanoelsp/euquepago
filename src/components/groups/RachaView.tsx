@@ -123,7 +123,7 @@ function OpenAccounts() {
                     </button>
                   ) : (
                     <button
-                      onClick={() => send(group, (ready) => buildChargeMessage(ready, item.transfer))}
+                      onClick={() => send(group, (ready) => buildChargeMessage(ready, item.transfer, window.location.origin), item.transfer.fromMemberId)}
                       aria-label={`Cobrar ${name} no WhatsApp`}
                       className={ACTION}
                     >

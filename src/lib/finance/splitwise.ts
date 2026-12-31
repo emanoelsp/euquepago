@@ -1,6 +1,6 @@
 import { paymentState, type PaymentState } from "@/lib/finance/paymentState";
 import { formatContact, isPhone, normalizeContact } from "@/lib/contact";
-import { buildPixCode } from "@/lib/finance/pix";
+import { buildPixLink } from "@/lib/finance/pix";
 import { APP_NAME } from "@/lib/brand";
 import { formatBRL, parseBRLInputToCents } from "@/lib/utils";
 import type {
@@ -10,7 +10,6 @@ import type {
   GroupPayment,
   SettlementTransfer,
   SplitGroup,
-  Transaction,
 } from "@/types/finance";
 
 export function splitEquallyCents(totalCents: number, memberIds: string[]): GroupExpenseShare[] {
@@ -57,20 +56,6 @@ export function sharesProblem(shares: GroupExpense["shares"], amountCents: numbe
   const leftCents = amountCents - shares.reduce((sum, s) => sum + s.amountCents, 0);
   if (leftCents === 0) return null;
   return leftCents > 0 ? `Faltam ${formatBRL(leftCents)} pra fechar a conta.` : `As partes passaram ${formatBRL(-leftCents)} do total.`;
-}
-
-/** Id da saída que guarda a parte da pessoa em um gasto: excluir o gasto acha a saída por aqui. */
-export const ownShareId = (expenseId: string) => `tx_${expenseId}`;
-
-/** Quanto da parte da pessoa no grupo ainda não está nas saídas dela. */
-export function unlaunchedShareCents(group: SplitGroup, transactions: Transaction[]): number {
-  const me = group.members.find((m) => m.isCurrentUser);
-  if (!me) return 0;
-  const consumed = computeGroupSettlement(group.members, group.expenses).consumedByMember[me.id];
-  const launched = transactions
-    .filter((t) => t.type === "expense" && t.groupExpenseRef?.groupId === group.id)
-    .reduce((sum, t) => sum + t.amountCents, 0);
-  return Math.max(0, consumed - launched);
 }
 
 export interface GroupSettlementSummary {
@@ -229,7 +214,7 @@ const nameForOthers = (member?: GroupMember) => member?.shareName ?? member?.nam
 
 const signature = `_Conta feita no app ${APP_NAME}_`;
 
-export function buildGroupSummary(group: SplitGroup, summary: GroupSettlementSummary): string {
+export function buildGroupSummary(group: SplitGroup, summary: GroupSettlementSummary, origin: string): string {
   const members = new Map(group.members.map((m) => [m.id, m]));
   const lines = [`*Hora de rachar: ${group.name}*`, `Total do grupo: *${formatBRL(summary.totalSpentCents)}*`, ""];
 
@@ -245,25 +230,34 @@ export function buildGroupSummary(group: SplitGroup, summary: GroupSettlementSum
   if (summary.transfers.length === 0) lines.push("Tudo acertado. Pode marcar a próxima!");
   for (const t of summary.transfers) {
     const to = members.get(t.toMemberId);
-    const pix = to?.pixKey ? ` | Pix: ${to.pixKey}` : "";
     lines.push(
-      `➡️ *${nameForOthers(members.get(t.fromMemberId))}* paga *${formatBRL(t.amountCents)}* pra *${nameForOthers(to)}*${pix}`
+      `➡️ *${nameForOthers(members.get(t.fromMemberId))}* paga *${formatBRL(t.amountCents)}* pra *${nameForOthers(to)}*`,
+      ...pixLines(to, t.amountCents, origin)
     );
   }
 
   return [...lines, "", signature].join("\n");
 }
 
+/** Chave e link que copia o Pix. A chave que a própria pessoa não informou vai com aviso. */
+function pixLines(to: GroupMember | undefined, amountCents: number, origin: string): string[] {
+  if (!to?.pixKey) return [];
+  const isNoted = to.isPixNoted && to.pixKey !== to.contact;
+  return [
+    `Pix: ${to.pixKey}${isNoted ? " (anotado por quem criou o grupo, confira)" : ""}`,
+    `Toque pra copiar o Pix com o valor:\n${buildPixLink(origin, { pixKey: to.pixKey, receiverName: nameForOthers(to), amountCents })}`,
+  ];
+}
+
 /** Mensagem para uma pessoa só, com o que ela paga e para onde. */
-export function buildChargeMessage(group: SplitGroup, transfer: SettlementTransfer): string {
+export function buildChargeMessage(group: SplitGroup, transfer: SettlementTransfer, origin: string): string {
   const from = group.members.find((m) => m.id === transfer.fromMemberId);
   const to = group.members.find((m) => m.id === transfer.toMemberId);
-  const code = to?.pixKey && buildPixCode({ pixKey: to.pixKey, receiverName: nameForOthers(to), amountCents: transfer.amountCents });
   return [
     `Oi, ${nameForOthers(from)}! Fechei a conta de *${group.name}*.`,
     `Você paga *${formatBRL(transfer.amountCents)}* pra *${nameForOthers(to)}*.`,
-    ...(to?.pixKey ? [`Pix: ${to.pixKey}`] : []),
-    ...(code ? ["", "Pix copia e cola, já com o valor:", code] : []),
+    "",
+    ...pixLines(to, transfer.amountCents, origin),
     "",
     signature,
   ].join("\n");

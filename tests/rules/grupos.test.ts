@@ -7,8 +7,11 @@ import { FIRESTORE_SETTINGS } from "@/lib/firebase/client";
 import {
   acceptInviteFirestore, addGroupMembersFirestore, createGroupFirestore, joinGroupFirestore, leaveGroupFirestore, readInviteFirestore,
   removeFromAllGroups, saveInviteFirestore, setGroupExpenseFirestore, setGroupPaymentFirestore,
-  setGroupPlanFirestore, setGroupProfileFirestore, setMemberAccessFirestore, watchGroups,
+  setGroupPlanFirestore, setGroupProfileFirestore, setMemberAccessFirestore, updateGroupMemberFirestore, watchGroups,
 } from "@/lib/storage/groupStore";
+import { groupTransactions } from "@/lib/finance/groupLedger";
+import { syncGroupTransactionsFirestore } from "@/lib/storage/repository";
+import { DEFAULT_CATEGORIES } from "@/lib/storage/seed";
 import type { GroupExpense, GroupPayment, SplitGroup } from "@/types/finance";
 import { criarAmbiente, seed } from "./helpers";
 
@@ -323,4 +326,61 @@ it("link vencido, trocado ou de quem perdeu o acesso não abre mais", async () =
   const convite = (await readInviteFirestore(conta("bia"), LINK.id))!;
   await setMemberAccessFirestore(conta("ana"), "g1", "m_bia", "bia@teste.com", null);
   await assertFails(joinGroupFirestore(conta("bia"), { uid: "bia", contacts: ["bia@teste.com"] }, convite, { memberId: "m_dan" }));
+});
+
+it("Bia lança que Ana pagou: o app da Ana grava a saída dela, sem trocar o que outro aparelho já gravou", async () => {
+  await setGroupExpenseFirestore(conta("bia"), "bia", "g1", "gexp_1", gasto("gexp_1"));
+  const ana = conta("ana");
+  const [saida] = groupTransactions((await ver("ana"))[0], DEFAULT_CATEGORIES);
+  expect(saida).toMatchObject({ type: "expense", amountCents: 3000 });
+  // Bia não alcança as finanças da Ana.
+  await assertFails(setDoc(doc(conta("bia"), "users/ana/transactions", saida.id), saida));
+  const mudanca = { missing: [saida], changed: [], removedIds: [] };
+  expect(await syncGroupTransactionsFirestore(ana, "ana", mudanca)).toEqual([]);
+  const editada = { ...saida, categoryId: "cat_moradia" };
+  await setDoc(doc(ana, "users/ana/transactions", saida.id), editada);
+  expect(await syncGroupTransactionsFirestore(ana, "ana", mudanca)).toEqual([editada]);
+  expect((await getDoc(doc(ana, "users/ana/transactions", saida.id))).data()).toEqual(editada);
+});
+
+it("gasto e saída de quem pagou são gravados e apagados juntos; recusado um, o outro não entra", async () => {
+  const ana = conta("ana");
+  const grupoComGasto = { ...grupo, expenses: [gasto("gexp_1")] };
+  const [saida] = groupTransactions(grupoComGasto, DEFAULT_CATEGORIES);
+  const saidas = async () => (await getDocs(collection(ana, "users/ana/transactions"))).size;
+  await setGroupExpenseFirestore(ana, "ana", "g1", "gexp_1", gasto("gexp_1"), saida);
+  expect(await saidas()).toBe(1);
+  await setGroupExpenseFirestore(ana, "ana", "g1", "gexp_1", null, saida);
+  expect(await saidas()).toBe(0);
+  await fechar();
+  await assertFails(setGroupExpenseFirestore(ana, "ana", "g1", "gexp_1", gasto("gexp_1"), saida));
+  expect(await saidas()).toBe(0);
+});
+
+it("dono edita quem está no grupo; o que a própria pessoa informa vence, e a anotação dele aparece marcada", async () => {
+  const visto = async (uid: string, id: string) => (await ver(uid))[0].members.find((m) => m.id === id);
+  const anotar = (uid: string, id: string, pixKey: string) => updateGroupMemberFirestore(conta(uid), "g1", id, { name: "Nome", pixKey, extraContact: "+5511988887777" });
+  await anotar("ana", "m_dan", "dan@pix.com");
+  expect(await visto("ana", "m_dan")).toMatchObject({ name: "Nome", pixKey: "dan@pix.com", extraContact: "+5511988887777" });
+  expect((await visto("ana", "m_dan"))?.isPixNoted).toBeUndefined();
+  await assertFails(anotar("caio", "m_dan", "golpe@pix.com"));
+
+  // Bia já entrou e não disse o Pix: vale o anotado, com aviso para quem vai pagar e para ela.
+  await anotar("ana", "m_bia", "ana@pix.com");
+  expect(await visto("caio", "m_bia")).toMatchObject({ pixKey: "ana@pix.com", isPixNoted: true, contact: "bia@teste.com" });
+  expect(await visto("bia", "m_bia")).toMatchObject({ notedPix: "ana@pix.com", pixKey: undefined });
+  // Ela disse: o dela vence, e o dono não muda mais.
+  await setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { pixKey: "bia@pix.com", extraContact: "+5521977776666" });
+  await anotar("ana", "m_bia", "ana@pix.com");
+  const bia = await visto("caio", "m_bia");
+  expect(bia).toMatchObject({ pixKey: "bia@pix.com", extraContact: "+5521977776666" });
+  expect(bia?.isPixNoted).toBeUndefined();
+});
+
+it("segundo contato é só anotação: não abre o grupo, e cada um só mexe no próprio", async () => {
+  await assertSucceeds(setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { extraContact: "eva@teste.com" }));
+  expect(await ver("eva")).toEqual([]);
+  await assertFails(getDoc(g1(conta("eva"))));
+  await assertFails(setGroupProfileFirestore(conta("bia"), "g1", "m_caio", { extraContact: "x@teste.com" }));
+  await assertFails(setGroupProfileFirestore(conta("bia"), "g1", "m_bia", { extraContact: "x".repeat(201) }));
 });
