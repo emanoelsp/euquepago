@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { expenseShares, groupActivity, membersFromNames, ownShareId, splitEquallyCents, unlaunchedShareCents } from "@/lib/finance/splitwise";
+import { expenseShares, groupActivity, sharesProblem, membersFromNames, ownShareId, splitEquallyCents, unlaunchedShareCents } from "@/lib/finance/splitwise";
 import type { GroupExpense, SplitGroup, Transaction } from "@/types/finance";
 
 const gasto = (id: string, cents: number): GroupExpense => ({
@@ -30,7 +30,11 @@ it("partes iguais só entre quem divide, sem perder centavo; valor de cada um s�
   expect(expenseShares(members, 1001, split)).toEqual([{ memberId: "eu", amountCents: 501 }, { memberId: "ana", amountCents: 500 }]);
   expect(expenseShares(members, 1001, { ...split, excludedIds: ["eu"] })).toEqual([{ memberId: "ana", amountCents: 1001 }]);
   expect(expenseShares(members, 1001, { ...split, excludedIds: ["eu", "ana"] })).toEqual([]);
-  expect(expenseShares(members, 1001, { ...split, mode: "exact" })).toEqual([{ memberId: "ana", amountCents: 701 }]);
+  const exact = expenseShares(members, 1001, { ...split, mode: "exact" });
+  expect(exact).toEqual([{ memberId: "ana", amountCents: 701 }]);
+  expect(sharesProblem(exact, 1001)).toMatch(/^Faltam R\$\s3,00/);
+  expect(sharesProblem(exact, 700)).toMatch(/passaram R\$\s0,01/);
+  expect([sharesProblem(exact, 701), sharesProblem([], 701)]).toEqual([null, "Diga quem divide a conta."]);
 });
 
 it("nomes separados por vírgula, sem vazio nem repetido", () => {

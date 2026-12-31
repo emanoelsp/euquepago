@@ -14,6 +14,8 @@
 - [ ] Ligar o Facebook: app na Meta, provedor no console e `NEXT_PUBLIC_FACEBOOK_LOGIN=1`
 - [ ] Meta for Developers: criar o app do Facebook Login. A Meta exige política de privacidade pública
       (falta o texto, do dono) e endereço de exclusão de dados: usar `/exclusao-de-dados`
+- [ ] Antes de ligar o celular: impedir no servidor (blocking function) ligar celular a conta com e-mail não confirmado. O app já
+      recusa, mas quem chama o Firebase direto passa por cima
 - [ ] **Entrar com celular (dono):** plano Blaze, provedor Telefone, Brasil liberado na política de SMS e
       `NEXT_PUBLIC_PHONE_LOGIN=1` na Vercel; depois conferir com um número real
 - [ ] Conferir o extrato com arquivos reais dos bancos (até aqui, exemplos montados)
@@ -41,6 +43,8 @@
 
 ## Concluído
 
+- [x] Valor de cada um também em Ler nota, e à vista no topo da janela de lançar; celular só entra em conta com e-mail
+      confirmado, e dá pra tirar no Perfil (2026-12-31)
 - [x] Lançar em uma janela só: Ler nota no topo, entrada ou saída, data, fixo, cartão e racha com outra pessoa pagando ou
       valor de cada um; editar usa a mesma janela (`src/components/entry`) (2026-12-31)
 - [x] Convite para o grupo dentro do app, por celular ou e-mail, e por link; entrar com celular (desligado até o dono ativar o

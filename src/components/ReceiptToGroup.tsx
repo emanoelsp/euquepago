@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import { EQUAL_SPLIT, SplitModePicker, SplitShares, type SplitChoice } from "@/components/groups/SplitShares";
 import { useFinance } from "@/context/FinanceContext";
 import { categoryForReceipt } from "@/lib/finance/receipt";
-import { membersFromNames, splitEquallyCents } from "@/lib/finance/splitwise";
+import { expenseShares, membersFromNames, sharesProblem } from "@/lib/finance/splitwise";
 import { formatBRL, generateId } from "@/lib/utils";
 import type { SplitGroup } from "@/types/finance";
 
@@ -35,7 +36,7 @@ export function ReceiptToGroup({
   const [newName, setNewName] = useState("");
   const [names, setNames] = useState("");
   const [payerId, setPayerId] = useState("");
-  const [excludedIds, setExcludedIds] = useState<string[]>([]);
+  const [split, setSplit] = useState<SplitChoice>(EQUAL_SPLIT);
   const [addsMyShare, setAddsMyShare] = useState(true);
 
   const existing = groups.find((g) => g.id === groupId);
@@ -47,7 +48,7 @@ export function ReceiptToGroup({
   ];
   const me = members.find((m) => m.isCurrentUser);
   const payer = members.find((m) => m.id === payerId) ?? me ?? members[0];
-  const shares = splitEquallyCents(amountCents, members.filter((m) => !excludedIds.includes(m.id)).map((m) => m.id));
+  const shares = expenseShares(members, amountCents, split);
   const shareOf = (memberId: string) => shares.find((s) => s.memberId === memberId)?.amountCents;
   const myShareCents = me ? (shareOf(me.id) ?? 0) : 0;
 
@@ -56,13 +57,11 @@ export function ReceiptToGroup({
       ? "Dê um nome ao grupo."
       : members.length < 2
         ? "Diga quem mais participa."
-        : shares.length === 0
-          ? "Marque quem divide a conta."
-          : null;
+        : sharesProblem(shares, amountCents);
 
   const resetPeople = () => {
     setPayerId("");
-    setExcludedIds([]);
+    setSplit((choice) => ({ ...EQUAL_SPLIT, mode: choice.mode }));
   };
 
   const save = () => {
@@ -85,7 +84,7 @@ export function ReceiptToGroup({
       amountCents,
       dateISO,
       paidByMemberId: payer.id,
-      splitMode: "equal" as const,
+      splitMode: split.mode,
       shares,
     };
     const includesMyShare = addsMyShare && myShareCents > 0;
@@ -177,32 +176,18 @@ export function ReceiptToGroup({
         )}
       </div>
 
-      <fieldset>
-        <legend className="font-semibold">Quem divide, em partes iguais</legend>
-        <ul className="mt-1 divide-y-2 divide-dashed divide-ink/30 border-y-2 border-dashed border-ink/30">
-          {members.map((m) => {
-            const share = shareOf(m.id);
-            return (
-              <li key={m.id}>
-                <label className="flex min-h-12 cursor-pointer items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={share !== undefined}
-                    onChange={() =>
-                      setExcludedIds((ids) => (ids.includes(m.id) ? ids.filter((id) => id !== m.id) : [...ids, m.id]))
-                    }
-                    className="h-5 w-5 shrink-0 accent-ink"
-                  />
-                  <span className="min-w-0 flex-1 truncate font-medium">{m.name}</span>
-                  <span className={share === undefined ? "text-sm" : "display text-xl"}>
-                    {share === undefined ? "Fora desta" : formatBRL(share)}
-                  </span>
-                </label>
-              </li>
-            );
-          })}
-        </ul>
-      </fieldset>
+      <div>
+        <SplitModePicker mode={split.mode} onChange={(mode) => setSplit((choice) => ({ ...choice, mode }))} />
+        <div className="mt-1 border-b border-dashed border-ink/30">
+          <SplitShares
+            members={members}
+            choice={split}
+            onChange={(change) => setSplit((choice) => ({ ...choice, ...change }))}
+            shares={shares}
+            amountCents={amountCents}
+          />
+        </div>
+      </div>
 
       {myShareCents > 0 && (
         <label className="flex min-h-11 cursor-pointer items-center gap-3">

@@ -6,6 +6,7 @@ import { ScanLine } from "lucide-react";
 import { CardDialog } from "@/components/CardDialog";
 import { PersonalFields, type PersonalEntry } from "@/components/entry/PersonalFields";
 import { SplitFields, type SplitEntry } from "@/components/entry/SplitFields";
+import { EQUAL_SPLIT, SplitModePicker } from "@/components/groups/SplitShares";
 import { NewGroupDialog } from "@/components/groups/NewGroupDialog";
 import { useSplitExpense } from "@/components/groups/useSplitExpense";
 import { Dialog } from "@/components/ui/Dialog";
@@ -15,7 +16,7 @@ import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import { isValidDateISO } from "@/lib/finance/receipt";
 import { withDay } from "@/lib/finance/recurrence";
-import { expenseShares } from "@/lib/finance/splitwise";
+import { expenseShares, sharesProblem } from "@/lib/finance/splitwise";
 import { formatAmountInput, formatBRL, formatDateBR, generateId, getTodayISO, parseBRLInputToCents } from "@/lib/utils";
 import type { Transaction, TransactionType } from "@/types/finance";
 
@@ -63,9 +64,7 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
   const [split, setSplit] = useState<SplitEntry>({
     groupId: initialGroupId ?? groups[0]?.id ?? "",
     payerId: "",
-    mode: "equal",
-    excludedIds: [],
-    exactTexts: {},
+    ...EQUAL_SPLIT,
     addsMyShare: true,
     categoryId: "cat_outros",
   });
@@ -81,7 +80,6 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
   const group = groups.find((g) => g.id === split.groupId);
   const payerId = group?.members.find((m) => m.id === split.payerId)?.id ?? group?.members.find((m) => m.isCurrentUser)?.id ?? group?.members[0]?.id ?? "";
   const shares = group ? expenseShares(group.members, amountCents, split) : [];
-  const leftCents = amountCents - shares.reduce((sum, s) => sum + s.amountCents, 0);
 
   const missing =
     amountCents <= 0
@@ -94,13 +92,7 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
             ? "Escolha com quem."
             : group.members.length < 2
               ? "Falta quem divide a conta."
-              : shares.length === 0
-                ? "Marque quem divide a conta."
-                : leftCents > 0
-                  ? `Faltam ${formatBRL(leftCents)} pra fechar a conta.`
-                  : leftCents < 0
-                    ? `As partes passaram ${formatBRL(-leftCents)} do total.`
-                    : null;
+              : sharesProblem(shares, amountCents);
 
   const changePersonal = ({ isPaid: answer, ...change }: Partial<PersonalEntry>) => {
     if (answer !== undefined) setPaidAnswer(answer);
@@ -173,6 +165,7 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
               <ScanLine className="h-5 w-5" /> Ler nota
             </Link>
           )}
+          {isSplit && <SplitModePicker mode={split.mode} onChange={(mode) => setSplit((entry) => ({ ...entry, mode }))} />}
           {!isSplit && !transaction?.cardId && (
             <Segmented
               label="Entrada ou saída"
@@ -233,7 +226,7 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
               groups={groups}
               group={group}
               shares={shares}
-              leftCents={leftCents}
+              amountCents={amountCents}
               categories={options}
               onNewGroup={() => setCreating("group")}
               onLeave={onClose}

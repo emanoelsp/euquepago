@@ -1,10 +1,10 @@
 import { FirebaseError } from "firebase/app";
-import type { Auth } from "firebase/auth";
+import type { Auth, User } from "firebase/auth";
 import { expect, it, vi } from "vitest";
-import { requestPasswordReset, signInWith } from "@/lib/firebase/signIn";
+import { canRemovePhone, requestPasswordReset, sendSmsCode, signInWith } from "@/lib/firebase/signIn";
 
-const { popup, ligar, senha, redefinir } = vi.hoisted(() => ({
-  popup: vi.fn(), ligar: vi.fn(), senha: vi.fn(), redefinir: vi.fn(),
+const { popup, ligar, senha, redefinir, ligarCelular } = vi.hoisted(() => ({
+  popup: vi.fn(), ligar: vi.fn(), senha: vi.fn(), redefinir: vi.fn(), ligarCelular: vi.fn(),
 }));
 vi.mock("firebase/auth", () => {
   class Provider {
@@ -14,7 +14,7 @@ vi.mock("firebase/auth", () => {
       return "credencial-facebook";
     }
   }
-  return { EmailAuthProvider: Provider, FacebookAuthProvider: Provider, GoogleAuthProvider: Provider, signInWithPopup: popup, signInWithEmailAndPassword: senha, sendPasswordResetEmail: redefinir, linkWithCredential: ligar };
+  return { EmailAuthProvider: Provider, FacebookAuthProvider: Provider, GoogleAuthProvider: Provider, signInWithPopup: popup, signInWithEmailAndPassword: senha, sendPasswordResetEmail: redefinir, linkWithCredential: ligar, linkWithPhoneNumber: ligarCelular, PhoneAuthProvider: Provider, RecaptchaVerifier: class { clear() {} } };
 });
 
 const auth = {} as Auth;
@@ -56,4 +56,21 @@ it("senha errada não diz se o e-mail tem conta, nem o pedido de nova senha", as
   expect(await signInWith(auth, { method: "password", email: "a@b.com", password: "x" })).toMatch(/E-mail ou senha/);
   redefinir.mockRejectedValue(new FirebaseError("auth/user-not-found", ""));
   expect(await requestPasswordReset(auth, "a@b.com")).toBeNull();
+});
+
+it("celular só entra na conta com e-mail confirmado: quem usou o e-mail de outra pessoa não fica com a porta aberta", async () => {
+  vi.stubGlobal("document", { createElement: () => ({}) });
+  const container = { appendChild: (el: unknown) => el, replaceChildren() {} } as unknown as HTMLElement;
+  const ligarEm = (user: object) => sendSmsCode({ currentUser: user } as Auth, "link", "+5511988887777", container);
+
+  expect((await ligarEm({ email: "vitima@teste.com", emailVerified: false })).error).toMatch(/Confirme seu e-mail/);
+  expect(ligarCelular).not.toHaveBeenCalled();
+  expect((await ligarEm({ email: "ana@teste.com", emailVerified: true })).error).toBeNull();
+  expect(ligarCelular).toHaveBeenCalledOnce();
+  vi.unstubAllGlobals();
+});
+
+it("não deixa tirar o celular quando ele é o único jeito de entrar", () => {
+  const conta = (n: number) => ({ phoneNumber: "+5511988887777", providerData: Array(n).fill({}) }) as unknown as User;
+  expect([canRemovePhone(conta(1)), canRemovePhone(conta(2))]).toEqual([false, true]);
 });

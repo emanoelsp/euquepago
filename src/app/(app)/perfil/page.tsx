@@ -9,7 +9,7 @@ import { SignInButton } from "@/components/SignIn";
 import { useFinance } from "@/context/FinanceContext";
 import { Dialog } from "@/components/ui/Dialog";
 import { formatContact } from "@/lib/contact";
-import { isPhoneEnabled } from "@/lib/firebase/signIn";
+import { canRemovePhone, isPhoneEnabled, removePhone } from "@/lib/firebase/signIn";
 import { downloadBackup } from "@/lib/backup";
 
 const PROVIDERS: Record<string, string> = {
@@ -68,9 +68,22 @@ export default function PerfilPage() {
           </p>
         )}
         <div className="mt-4 flex flex-wrap gap-2">
-          {isPhoneEnabled && !user.phoneNumber && (
+          {isPhoneEnabled && !user.phoneNumber && (user.emailVerified || !user.email) && (
             <button onClick={() => setDialog("phone")} className="btn-primary">
               Pôr meu celular
+            </button>
+          )}
+          {canRemovePhone(user) && (
+            <button
+              onClick={async () => {
+                if (!window.confirm("Tirar o celular da conta? Você deixa de entrar com ele e de ver os grupos em que foi chamado por ele.")) return;
+                const problem = await removePhone(user);
+                if (!problem) await reloadAccount();
+                notify(problem ? { tone: "error", text: problem } : { tone: "success", text: "Celular tirado da conta." });
+              }}
+              className="btn-quiet"
+            >
+              Tirar celular
             </button>
           )}
           <button onClick={() => setDialog("name")} className="btn-quiet">

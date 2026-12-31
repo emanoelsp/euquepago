@@ -8,6 +8,7 @@ import {
   linkWithPhoneNumber,
   reauthenticateWithCredential,
   reauthenticateWithPhoneNumber,
+  PhoneAuthProvider,
   RecaptchaVerifier,
   reauthenticateWithPopup,
   sendEmailVerification,
@@ -16,6 +17,7 @@ import {
   signInWithPhoneNumber,
   signInWithPopup,
   updateProfile,
+  unlink,
   type Auth,
   type ConfirmationResult,
   type OAuthCredential,
@@ -78,6 +80,19 @@ export function hasConfirmedIdentity(user: User): boolean {
   return user.emailVerified || !usesOnlyPassword(user);
 }
 
+/** Só com outro jeito de entrar: senão a pessoa ficaria fora da própria conta. */
+export const canRemovePhone = (user: User) => user.phoneNumber !== null && user.providerData.length > 1;
+
+/** Devolve a mensagem de erro para mostrar, ou `null`. */
+export async function removePhone(user: User): Promise<string | null> {
+  try {
+    await unlink(user, PhoneAuthProvider.PROVIDER_ID);
+    return null;
+  } catch (err) {
+    return describeError(err);
+  }
+}
+
 /** Como a pessoa prova de novo que é ela. */
 export function identityProof(user: User): "popup" | "password" | "phone" {
   const has = (id: string) => user.providerData.some((p) => p.providerId === id);
@@ -94,6 +109,10 @@ export type SmsCheck = { confirm: (code: string) => Promise<string | null> };
 export async function sendSmsCode(
   auth: Auth, purpose: "signIn" | "link" | "confirm", phone: string, container: HTMLElement
 ): Promise<{ check: SmsCheck; error: null } | { check: null; error: string }> {
+  // Quem abrisse conta com o e-mail de outra pessoa continuaria entrando pelo próprio celular depois de ela recuperar a conta.
+  if (purpose === "link" && auth.currentUser?.email && !auth.currentUser.emailVerified) {
+    return { check: null, error: "Confirme seu e-mail antes de pôr o celular." };
+  }
   // Um elemento novo a cada envio: o Google não aceita usar o mesmo duas vezes.
   const verifier = new RecaptchaVerifier(auth, container.appendChild(document.createElement("div")), { size: "invisible", badge: "inline" });
   try {

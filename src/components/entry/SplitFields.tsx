@@ -2,17 +2,14 @@
 
 import React from "react";
 import Link from "next/link";
+import { SplitShares, type SplitChoice } from "@/components/groups/SplitShares";
 import { ChoiceChips } from "@/components/ui/ChoiceChips";
-import { Segmented } from "@/components/ui/Segmented";
-import { cn, formatAmountInput, formatBRL } from "@/lib/utils";
+import { cn, formatBRL } from "@/lib/utils";
 import type { Category, GroupExpense, SplitGroup } from "@/types/finance";
 
-export interface SplitEntry {
+export interface SplitEntry extends SplitChoice {
   groupId: string;
   payerId: string;
-  mode: GroupExpense["splitMode"];
-  excludedIds: string[];
-  exactTexts: Record<string, string>;
   addsMyShare: boolean;
   categoryId: string;
 }
@@ -25,14 +22,14 @@ interface Props {
   groups: SplitGroup[];
   group?: SplitGroup;
   shares: GroupExpense["shares"];
-  leftCents: number;
+  amountCents: number;
   categories: Category[];
   onNewGroup: () => void;
   onLeave: () => void;
 }
 
 /** Com quem, quem pagou e quanto cabe a cada um. */
-export function SplitFields({ entry, onChange, groups, group, shares, leftCents, categories, onNewGroup, onLeave }: Props) {
+export function SplitFields({ entry, onChange, groups, group, shares, amountCents, categories, onNewGroup, onLeave }: Props) {
   const shareOf = (memberId: string) => shares.find((s) => s.memberId === memberId)?.amountCents ?? 0;
   const me = group?.members.find((m) => m.isCurrentUser);
   const myShareCents = me ? shareOf(me.id) : 0;
@@ -66,64 +63,8 @@ export function SplitFields({ entry, onChange, groups, group, shares, leftCents,
           />
 
           <div>
-            <p className="label">Como divide</p>
-            <Segmented
-              label="Como divide"
-              value={entry.mode}
-              onChange={(mode) => onChange({ mode })}
-              options={[
-                { value: "equal", label: "Partes iguais" },
-                { value: "exact", label: "Valor de cada um" },
-              ]}
-            />
-            <ul className="mt-1 divide-y divide-dashed divide-ink/25">
-              {group.members.map((m) => {
-                const isOut = entry.excludedIds.includes(m.id);
-                const text = entry.exactTexts[m.id] ?? "";
-                const setText = (value: string) => onChange({ exactTexts: { ...entry.exactTexts, [m.id]: value } });
-                return entry.mode === "equal" ? (
-                  <li key={m.id}>
-                    <label className="flex min-h-14 cursor-pointer items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={!isOut}
-                        onChange={() =>
-                          onChange({ excludedIds: isOut ? entry.excludedIds.filter((id) => id !== m.id) : [...entry.excludedIds, m.id] })
-                        }
-                        className="h-5 w-5 shrink-0 accent-brand"
-                      />
-                      <span className="min-w-0 flex-1 truncate font-medium">{m.name}</span>
-                      <span className={isOut ? "text-sm text-muted" : "font-semibold"}>{isOut ? "Fora desta" : formatBRL(shareOf(m.id))}</span>
-                    </label>
-                  </li>
-                ) : (
-                  <li key={m.id} className="flex min-h-14 items-center gap-2">
-                    <label htmlFor={`quick-share-${m.id}`} className="min-w-0 flex-1 truncate font-medium">
-                      {m.name}
-                    </label>
-                    {!text && leftCents > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setText(formatAmountInput(leftCents))}
-                        aria-label={`O resto é de ${m.name}`}
-                        className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold text-brand hover:bg-brand-tint"
-                      >
-                        O resto
-                      </button>
-                    )}
-                    <input
-                      id={`quick-share-${m.id}`}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      placeholder="0,00"
-                      value={text}
-                      onChange={(e) => setText(e.target.value)}
-                      className="field max-w-28 text-right font-semibold"
-                    />
-                  </li>
-                );
-              })}
-            </ul>
+            <p className="label mb-0">Quanto cabe a cada um</p>
+            <SplitShares members={group.members} choice={entry} onChange={onChange} shares={shares} amountCents={amountCents} />
           </div>
 
           {myShareCents > 0 && (

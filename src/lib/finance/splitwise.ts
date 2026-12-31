@@ -51,6 +51,14 @@ export function expenseShares(
     .filter((s) => s.amountCents > 0);
 }
 
+/** O que impede de rachar, ou `null` se as partes fecham a conta. */
+export function sharesProblem(shares: GroupExpense["shares"], amountCents: number): string | null {
+  if (shares.length === 0) return "Diga quem divide a conta.";
+  const leftCents = amountCents - shares.reduce((sum, s) => sum + s.amountCents, 0);
+  if (leftCents === 0) return null;
+  return leftCents > 0 ? `Faltam ${formatBRL(leftCents)} pra fechar a conta.` : `As partes passaram ${formatBRL(-leftCents)} do total.`;
+}
+
 /** Id da saída que guarda a parte da pessoa em um gasto: excluir o gasto acha a saída por aqui. */
 export const ownShareId = (expenseId: string) => `tx_${expenseId}`;
 
