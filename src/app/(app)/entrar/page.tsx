@@ -34,7 +34,7 @@ export default function EntrarPage() {
           className="flex justify-center px-8 pt-20 lg:sticky lg:top-0 lg:h-dvh lg:min-h-[46rem] lg:items-center lg:pt-12"
         >
           <ReceiptPaper className="-rotate-3 lg:max-w-[27rem] 2xl:scale-125">
-            <p className="display mt-6 text-7xl">{formatBRL(SETTLEMENT.transfers[0].amountCents)}</p>
+            <p className="display mt-6 text-6xl min-[360px]:text-7xl">{formatBRL(SETTLEMENT.transfers[0].amountCents)}</p>
             <p className="mt-1 font-medium">pra cada um, no racha de {GROUP.members.length}</p>
           </ReceiptPaper>
         </div>

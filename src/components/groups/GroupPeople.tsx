@@ -63,7 +63,7 @@ export function GroupPeople({ group }: { group: SplitGroup }) {
         <div className="flex items-center justify-between gap-3">
           <h2 className="card-title">Quem participa</h2>
           {isOwner && (
-            <button onClick={() => setDialog({})} className="btn-quiet">
+            <button onClick={() => setDialog({})} className="btn-quiet shrink-0 whitespace-nowrap">
               <UserPlus className="h-4 w-4" /> Pôr alguém
             </button>
           )}

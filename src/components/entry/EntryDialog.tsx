@@ -196,7 +196,7 @@ export function EntryDialog({ initialSplit = false, initialGroupId, monthKey, tr
                   max="2099-12-31"
                   value={dateISO}
                   onChange={(e) => setDateISO(e.target.value)}
-                  className="min-h-11 rounded-lg bg-transparent text-right text-base font-semibold"
+                  className="min-h-11 shrink-0 rounded-lg bg-transparent text-base font-semibold"
                 />
               </div>
             )}

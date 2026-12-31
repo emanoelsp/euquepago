@@ -1,4 +1,5 @@
 import React from "react";
+import { cn } from "@/lib/utils";
 
 /** Valor escrito direto no cupom, nas janelas de lançamento rápido. */
 export function ReceiptAmount({
@@ -31,7 +32,11 @@ export function ReceiptAmount({
           placeholder="0,00"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="display w-full min-w-0 bg-transparent text-6xl placeholder:text-ink/60 focus:outline-none"
+          className={cn(
+            "display h-16 w-full min-w-0 bg-transparent placeholder:text-ink/60 focus:outline-none",
+            // Valor comprido encolhe para caber inteiro na nota.
+            value.length > 10 ? "text-4xl" : value.length > 7 ? "text-5xl" : "text-6xl"
+          )}
         />
       </div>
       {children}

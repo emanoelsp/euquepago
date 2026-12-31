@@ -18,7 +18,7 @@ export function MonthSwitcher({ monthKey, onChange, isTitle = true }: Props) {
       <button onClick={() => onChange(shiftMonthKey(monthKey, -1))} className="btn-icon -ml-3" aria-label="Mês anterior">
         <ChevronLeft className="h-5 w-5" />
       </button>
-      <Label className={isTitle ? "page-title" : "text-lg font-semibold"} aria-live="polite">
+      <Label className={isTitle ? "page-title" : "whitespace-nowrap font-semibold min-[360px]:text-lg"} aria-live="polite">
         {label.charAt(0).toUpperCase() + label.slice(1)}
       </Label>
       <button onClick={() => onChange(shiftMonthKey(monthKey, 1))} className="btn-icon" aria-label="Próximo mês">

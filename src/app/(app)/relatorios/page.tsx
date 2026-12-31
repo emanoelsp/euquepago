@@ -9,6 +9,8 @@ import { InsightsCard } from "@/components/InsightsCard";
 import { ReportNote } from "@/components/ReportNote";
 import { CHART, ChartCard, legendText, TOOLTIP, X_AXIS, Y_AXIS } from "@/components/ui/ChartCard";
 import { RankedBars } from "@/components/ui/RankedBars";
+import { DateField } from "@/components/ui/DateField";
+import { MonthSwitcher } from "@/components/ui/MonthSwitcher";
 import { Segmented } from "@/components/ui/Segmented";
 import { useFinance } from "@/context/FinanceContext";
 import {
@@ -45,7 +47,7 @@ export default function RelatoriosPage() {
   const [endDate, setEndDate] = useState(todayISO);
 
   const period = useMemo<Period | null>(() => {
-    if (mode === "monthly") return selectedMonth ? monthPeriod(selectedMonth) : null;
+    if (mode === "monthly") return monthPeriod(selectedMonth);
     if (mode === "annual") return yearPeriod(selectedYear);
     const isValid = isValidDateISO(startDate) && isValidDateISO(endDate) && startDate <= endDate;
     return isValid ? { startISO: startDate, endISO: endDate } : null;
@@ -89,7 +91,7 @@ export default function RelatoriosPage() {
   return (
     <div className="space-y-6">
       <h1 className="page-title">Relatórios</h1>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <Segmented
           label="Tipo de período"
           value={mode}
@@ -101,17 +103,7 @@ export default function RelatoriosPage() {
             { value: "custom", label: "Período" },
           ]}
         />
-        {mode === "monthly" && (
-          <input
-            type="month"
-            aria-label="Mês"
-            min="2000-01"
-            max="2099-12"
-            value={selectedMonth}
-            onChange={(e) => setSelectedMonth(e.target.value)}
-            className="field sm:w-52"
-          />
-        )}
+        {mode === "monthly" && <MonthSwitcher monthKey={selectedMonth} onChange={setSelectedMonth} isTitle={false} />}
         {mode === "annual" && (
           <select
             aria-label="Ano"
@@ -125,26 +117,9 @@ export default function RelatoriosPage() {
           </select>
         )}
         {mode === "custom" && (
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              aria-label="De"
-              min="2000-01-01"
-              max="2099-12-31"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="field min-w-0 px-2 sm:w-40"
-            />
-            <span className="text-sm text-muted">até</span>
-            <input
-              type="date"
-              aria-label="Até"
-              min="2000-01-01"
-              max="2099-12-31"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="field min-w-0 px-2 sm:w-40"
-            />
+          <div className="grid grid-cols-2 gap-3 sm:w-80">
+            <DateField id="report-start" label="De" value={startDate} onChange={setStartDate} />
+            <DateField id="report-end" label="Até" value={endDate} onChange={setEndDate} />
           </div>
         )}
       </div>

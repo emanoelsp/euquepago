@@ -53,7 +53,7 @@ export function GroupActivity({ group }: { group: SplitGroup }) {
               const isPayment = item.kind === "payment";
               const title = isPayment ? `${names.get(item.fromId)} pagou ${names.get(item.toId)}` : item.title;
               return (
-                <li key={item.id} className="flex items-center gap-3 py-2">
+                <li key={item.id} className="flex items-center gap-2 py-2 min-[360px]:gap-3">
                   <time dateTime={item.dateISO} className="w-9 shrink-0 text-center">
                     <span className="display block text-xl">{item.dateISO.slice(8)}</span>
                     <span className="text-xs text-muted">{formatMonthLabel(monthKey).slice(0, 3).toLowerCase()}</span>

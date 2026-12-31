@@ -26,8 +26,8 @@ export function GroupSettlement({ group, settlement }: { group: SplitGroup; sett
   return (
     <>
       <TransferList group={group} onCharge={(transfer) => send(group, (ready) => buildChargeMessage(ready, transfer))} />
-      <div className="mt-4 flex gap-2">
-        <button onClick={() => send(group, (ready) => buildGroupSummary(ready, settlement))} className="btn-primary flex-1">
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button onClick={() => send(group, (ready) => buildGroupSummary(ready, settlement))} className="btn-primary flex-1 whitespace-nowrap px-3">
           <Send className="h-4 w-4" /> Mandar pra turma
         </button>
         <button onClick={copySummary} className="btn-quiet shrink-0">

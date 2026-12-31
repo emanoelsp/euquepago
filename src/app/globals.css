@@ -24,7 +24,7 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-line bg-white p-5;
+    @apply rounded-2xl border border-line bg-white p-4 min-[360px]:p-5;
   }
   .page-title {
     @apply text-4xl sm:text-5xl;
@@ -133,6 +133,39 @@ select.field {
     order: 1;
     margin-left: auto;
   }
+}
+
+/* Data: o iPhone dá largura própria ao campo e estoura a tela. Aqui ela é a da caixa, com a mesma seta dos seletores. */
+input[type="date"] {
+  appearance: none;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  cursor: pointer;
+  padding-right: 1.75rem;
+  background-image: var(--chevron);
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
+}
+@media (max-width: 379px) {
+  input[type="date"].field {
+    background-image: none;
+    padding-inline: 0.75rem 0.25rem;
+  }
+}
+input[type="date"]::-webkit-date-and-time-value {
+  margin: 0;
+  text-align: left;
+}
+/* Tocar em qualquer ponto do campo abre o calendário. */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+  opacity: 0;
 }
 
 /* Marca: título de anúncio de varejo e cupom de bobina amarela, na página inicial e no app. */

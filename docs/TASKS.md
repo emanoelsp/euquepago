@@ -16,6 +16,8 @@
       (falta o texto, do dono) e endereço de exclusão de dados: usar `/exclusao-de-dados`
 - [ ] Antes de ligar o celular: impedir no servidor (blocking function) ligar celular a conta com e-mail não confirmado. O app já
       recusa, mas quem chama o Firebase direto passa por cima
+- [ ] Antes de ligar o celular: pedir a senha ou o login de novo ao pôr e ao tirar o celular da conta (`confirmIdentity`), e tirar
+      no servidor o celular ligado antes de o e-mail ser confirmado
 - [ ] **Entrar com celular (dono):** plano Blaze, provedor Telefone, Brasil liberado na política de SMS e
       `NEXT_PUBLIC_PHONE_LOGIN=1` na Vercel; depois conferir com um número real
 - [ ] Conferir o extrato com arquivos reais dos bancos (até aqui, exemplos montados)
@@ -43,6 +45,8 @@
 
 ## Concluído
 
+- [x] Telas conferidas em 320, 360 e 390 px, nos motores do Android e do iPhone: datas dos relatórios, valores compridos,
+      nomes em É pra Rachar e botões que quebravam (2026-12-31)
 - [x] Valor de cada um também em Ler nota, e à vista no topo da janela de lançar; celular só entra em conta com e-mail
       confirmado, e dá pra tirar no Perfil (2026-12-31)
 - [x] Lançar em uma janela só: Ler nota no topo, entrada ou saída, data, fixo, cartão e racha com outra pessoa pagando ou

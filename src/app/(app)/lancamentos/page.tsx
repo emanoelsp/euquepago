@@ -70,7 +70,7 @@ export default function LancamentosPage() {
           <input
             type="search"
             aria-label="Buscar lançamento"
-            placeholder="Buscar pela descrição"
+            placeholder="Buscar"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="field pl-10"

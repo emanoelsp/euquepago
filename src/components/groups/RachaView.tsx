@@ -30,7 +30,7 @@ export function RachaView({ groupId }: { groupId?: string }) {
       <div className="flex items-center justify-between gap-3">
         <h1 className="page-title">É pra Rachar</h1>
         {groups.length > 0 && (
-          <button onClick={() => setCreating(true)} className="btn-quiet">
+          <button onClick={() => setCreating(true)} className="btn-quiet shrink-0 whitespace-nowrap">
             <Plus className="h-4 w-4" /> Novo grupo
           </button>
         )}
@@ -108,13 +108,14 @@ function OpenAccounts() {
             const theyOwe = cents > 0;
             return (
               <li key={key} className="flex items-center gap-3 py-2.5">
-                <div className="min-w-0 flex-1">
+                {/* No celular o valor vai embaixo do nome: ao lado, cortava quem deve. */}
+                <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[1fr_auto] sm:items-center sm:gap-x-3">
                   <p className="truncate font-medium">{theyOwe ? `${name} te deve` : `Você deve a ${name}`}</p>
+                  <p className={cn("font-semibold sm:row-span-2", theyOwe ? "text-inflow" : "text-outflow")}>{formatBRL(Math.abs(cents))}</p>
                   <p className="truncate text-sm text-muted">
                     {state === "checked" ? (theyOwe ? "Mandou o comprovante" : `Falta ${name} confirmar`) : group.name}
                   </p>
                 </div>
-                <span className={cn("shrink-0 font-semibold", theyOwe ? "text-inflow" : "text-outflow")}>{formatBRL(Math.abs(cents))}</span>
                 {theyOwe ? (
                   state === "checked" ? (
                     <button onClick={() => confirm(open)} aria-label={`Recebi de ${name}`} className={ACTION}>

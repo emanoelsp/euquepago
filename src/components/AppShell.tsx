@@ -120,7 +120,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 flex items-center justify-between bg-brand py-1.5 text-white pl-4 pr-2 md:hidden">
         <Brand />
         <div className="flex items-center gap-1">
-          <StorageIcon className="h-4 w-4 text-white/90" role="img" aria-label={storageLabel} />
+          <StorageIcon className="h-4 w-4 text-white/90 max-[359px]:hidden" role="img" aria-label={storageLabel} />
           <NoticesButton className="on-color btn-icon text-white hover:bg-brand-strong hover:text-white" />
           {ACCOUNT_ITEMS.map(({ href, label, icon: Icon }) => (
             <Link

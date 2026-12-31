@@ -103,7 +103,7 @@ function Actions({ className }: { className?: string }) {
       </Link>
       <Link
         href="/inicio"
-        className="on-color btn min-h-14 border-2 border-white px-7 text-lg text-white hover:bg-brand-strong"
+        className="on-color btn min-h-14 whitespace-nowrap border-2 border-white px-3 text-lg text-white min-[360px]:px-7 hover:bg-brand-strong"
       >
         Ver com dados de exemplo
       </Link>

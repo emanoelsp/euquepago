@@ -26,7 +26,9 @@ export function NoteTotal({ label, value, className }: { label: string; value: s
   return (
     <div className="mt-auto pt-3">
       <dt className="border-t-2 border-dashed border-ink/40 pt-3 font-semibold">{label}</dt>
-      <dd key={value} className={cn("receipt-total display mt-1 text-5xl", value.length <= 12 && "min-[360px]:text-6xl", className)}>
+      <dd key={value} className={cn("receipt-total display mt-1",
+          value.length <= 11 ? "text-5xl min-[360px]:text-6xl" : value.length <= 12 ? "text-5xl min-[400px]:text-6xl" : "text-4xl min-[380px]:text-5xl",
+          className)}>
         {value}
       </dd>
     </div>

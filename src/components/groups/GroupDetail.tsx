@@ -88,7 +88,7 @@ export function GroupDetail({ group }: { group: SplitGroup }) {
           )
         ) : (
           <div className="grid grid-cols-2 gap-2">
-            <button onClick={() => openEntry({ split: true, groupId: group.id })} className="btn min-h-14 bg-paper text-base text-ink hover:bg-ink hover:text-white">
+            <button onClick={() => openEntry({ split: true, groupId: group.id })} className="btn min-h-14 whitespace-nowrap bg-paper px-2 text-base text-ink hover:bg-ink hover:text-white">
               <Plus className="h-5 w-5" /> Novo gasto
             </button>
             <Link href={`/scanner?grupo=${group.id}`} className="btn-quiet min-h-14">
@@ -156,15 +156,23 @@ export function GroupDetail({ group }: { group: SplitGroup }) {
                 const net = settlement.netBalances[m.id];
                 return (
                   <li key={m.id} className="flex items-center gap-3 py-2.5">
-                    <Avatar name={m.shareName ?? m.name} isMe={m.isCurrentUser} />
+                    <Avatar name={m.shareName ?? m.name} isMe={m.isCurrentUser} className="max-[359px]:hidden" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{m.name}</p>
                       <p className="text-sm text-muted">
-                        Pagou {formatBRL(settlement.paidByMember[m.id])}, parte {formatBRL(settlement.consumedByMember[m.id])}
+                        <span className="inline-block">Pagou {formatBRL(settlement.paidByMember[m.id])},</span>{" "}
+                        <span className="inline-block">parte {formatBRL(settlement.consumedByMember[m.id])}</span>
                       </p>
                     </div>
                     <p className={cn("shrink-0 text-right font-semibold", net > 0 ? "text-inflow" : net < 0 ? "text-outflow" : "text-muted")}>
-                      {net === 0 ? "Em dia" : `${net > 0 ? "Recebe" : "Deve"} ${formatBRL(Math.abs(net))}`}
+                      {net === 0 ? (
+                        "Em dia"
+                      ) : (
+                        <>
+                          <span className="block text-xs font-medium text-muted">{net > 0 ? "Recebe" : "Deve"}</span>
+                          {formatBRL(Math.abs(net))}
+                        </>
+                      )}
                     </p>
                   </li>
                 );
