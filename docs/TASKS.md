@@ -45,6 +45,7 @@
 
 ## Concluído
 
+- [x] Câmera do leitor lembra a permissão: liberada, abre sozinha; esquecida pelo navegador, usa a do aparelho (2026-12-31)
 - [x] Aba Grupo (antes Pessoas) com perfil editável: segundo contato e Pix; cobrança no WhatsApp com link que copia o Pix (`/pix`) e
       direto na conversa de quem tem celular (2026-12-31). As rules novas vão ao ar antes do push
 - [x] Quem paga a conta do grupo tem o valor inteiro nas saídas, mesmo lançada por outra pessoa; o acerto vira entrada com o racha

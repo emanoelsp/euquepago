@@ -128,6 +128,7 @@ describe("grupos", () => {
     expect(cobranca.replace(/\s/g, " ")).toContain("Você paga *R$ 30,00* pra *Emília*.  Pix: emilia@pix Toque pra copiar o Pix com o valor: https://app/pix#n=Em%C3%ADlia&v=3000&k=emilia%40pix");
     // Chave que o dono anotou por quem já entrou vai com aviso.
     const anotado = { ...grupo, members: grupo.members.map((m) => (m.id === "a" ? { ...m, isPixNoted: true } : m)) };
+    expect(buildChargeMessage(anotado, acerto.transfers[0], "https://app")).toMatch(/&a=1$/m);
     expect(buildChargeMessage(anotado, acerto.transfers[0], "https://app")).toContain("emilia@pix (anotado por quem criou o grupo, confira)");
   });
 

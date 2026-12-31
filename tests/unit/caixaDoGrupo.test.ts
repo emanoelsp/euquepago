@@ -56,6 +56,13 @@ it("acompanha o grupo uma vez só: cria, não repete, corrige e tira", () => {
   expect(sync([], missing)).toEqual(vazio);
 });
 
+it("id repetido no grupo não faz a gravação repetir sem fim, e id fora do padrão não entra", () => {
+  const g = grupo({ expenses: [gasto("gexp_1", 10000, "eu"), gasto("gexp_1", 4000, "eu"), gasto("solto", 100, "eu")] });
+  const { missing } = sync([g]);
+  expect(missing.map((t) => t.id)).toEqual(["tx_gexp_1"]);
+  expect(sync([g], missing)).toEqual({ missing: [], changed: [], removedIds: [] });
+});
+
 it("não mexe no que não veio do grupo, nem confia em id ou valor estranho", () => {
   const g = grupo({ expenses: [gasto("gexp_1", 10000, "eu")] });
   const [saida] = sync([g]).missing;

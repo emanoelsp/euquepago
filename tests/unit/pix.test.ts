@@ -43,6 +43,8 @@ it("link do WhatsApp leva chave, nome e valor inteiros; link mexido não abre", 
   const link = buildPixLink("https://app", pix);
   expect(link).not.toMatch(/[\s&]Ana|\+55/);
   expect(readPixLink(new URL(link).hash)).toEqual(pix);
+  // O aviso de chave não confirmada vai junto.
+  expect(readPixLink(new URL(buildPixLink("https://app", { ...pix, isNoted: true })).hash)).toEqual({ ...pix, isNoted: true });
   for (const hash of ["", "#", "#n=Ana&v=100", "#k=a@b.com&v=100", "#n=Ana&k=a@b.com&v=-1", "#n=Ana&k=a@b.com&v=1.5", `#n=Ana&v=1&k=${"x".repeat(201)}`]) {
     expect(readPixLink(hash)).toBeNull();
   }

@@ -8,6 +8,7 @@ import { SignInButton } from "@/components/SignIn";
 import { RachaToggle } from "@/components/ui/RachaToggle";
 import { useFinance } from "@/context/FinanceContext";
 import { categoryForReceipt, isValidDateISO, receiptProblems } from "@/lib/finance/receipt";
+import { readCameraPlan, rememberCamera } from "@/lib/camera";
 import { imageToJpegDataUrl, videoFrameToBlob } from "@/lib/image";
 import { formatBRL, formatDateBR, getTodayISO, parseBRLInputToCents } from "@/lib/utils";
 import type { FieldBox, ReceiptOCRResult, TransactionType } from "@/types/finance";
@@ -19,8 +20,10 @@ export function ReceiptCameraScanner({ initialGroupId }: { initialGroupId?: stri
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const readSeq = useRef(0);
+  const cameraSeq = useRef(0);
 
   const [stage, setStage] = useState<Stage>("idle");
+  const [usesDeviceCamera, setUsesDeviceCamera] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
@@ -32,6 +35,7 @@ export function ReceiptCameraScanner({ initialGroupId }: { initialGroupId?: stri
   const [isSplit, setIsSplit] = useState(initialGroupId !== undefined);
 
   const stopCamera = () => {
+    cameraSeq.current++;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
   };
@@ -54,17 +58,37 @@ export function ReceiptCameraScanner({ initialGroupId }: { initialGroupId?: stri
   };
 
   const startCamera = async () => {
+    const seq = ++cameraSeq.current;
     setError(null);
     try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1440 } },
         audio: false,
       });
+      // Saiu da tela ou escolheu uma foto enquanto a câmera abria: sem isto, ela ficaria ligada.
+      if (seq !== cameraSeq.current) return stream.getTracks().forEach((track) => track.stop());
+      streamRef.current = stream;
+      rememberCamera();
       setStage("camera");
     } catch {
+      if (seq !== cameraSeq.current) return;
       setError("Não consegui abrir a câmera. Libere o acesso no navegador ou envie uma foto da galeria.");
     }
   };
+
+  const canRead = user !== null && identityConfirmed;
+  useEffect(() => {
+    if (!canRead) return;
+    let cancelled = false;
+    void readCameraPlan().then((plan) => {
+      if (cancelled) return;
+      setUsesDeviceCamera(plan === "device");
+      if (plan === "open") void startCamera();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [canRead]);
 
   const openResult = (reading: ReceiptOCRResult) => {
     const found = receiptProblems(reading, getTodayISO());
@@ -161,7 +185,7 @@ export function ReceiptCameraScanner({ initialGroupId }: { initialGroupId?: stri
 
       {user && !identityConfirmed && stage !== "result" && <ConfirmEmail onFillByHand={fillByHand} />}
 
-      {user && identityConfirmed && stage !== "result" && (
+      {canRead && stage !== "result" && (
         <>
           <div className="relative flex aspect-[3/4] max-h-[60dvh] w-full items-center justify-center overflow-hidden rounded-2xl bg-ink text-white sm:aspect-[4/3]">
             {stage === "camera" && (
@@ -206,24 +230,18 @@ export function ReceiptCameraScanner({ initialGroupId }: { initialGroupId?: stri
                 <button onClick={capture} className="btn-primary flex-1">
                   <Camera className="h-5 w-5" /> Fotografar
                 </button>
+              ) : usesDeviceCamera ? (
+                <PhotoInput className="btn-primary" fromCamera onPhoto={read}>
+                  <Camera className="h-5 w-5" /> Abrir câmera
+                </PhotoInput>
               ) : (
                 <button onClick={startCamera} className="btn-primary flex-1">
                   <Camera className="h-5 w-5" /> Abrir câmera
                 </button>
               )}
-              <label className="btn-quiet flex-1 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-brand">
+              <PhotoInput className="btn-quiet" onPhoto={read}>
                 <ImageUp className="h-5 w-5" /> Enviar foto
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) void read(file);
-                  }}
-                />
-              </label>
+              </PhotoInput>
             </div>
           )}
         </>
@@ -369,4 +387,34 @@ function ViewfinderCorners() {
   return corners.map((position) => (
     <span key={position} aria-hidden="true" className={`pointer-events-none absolute h-10 w-10 border-white/70 ${position}`} />
   ));
+}
+
+function PhotoInput({
+  className,
+  fromCamera = false,
+  onPhoto,
+  children,
+}: {
+  className: string;
+  /** Abre a câmera do aparelho no lugar da galeria. */
+  fromCamera?: boolean;
+  onPhoto: (photo: File) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className={`${className} flex-1 cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand`}>
+      {children}
+      <input
+        type="file"
+        accept="image/*"
+        capture={fromCamera ? "environment" : undefined}
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) onPhoto(file);
+        }}
+      />
+    </label>
+  );
 }

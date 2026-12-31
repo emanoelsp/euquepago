@@ -242,10 +242,10 @@ export function buildGroupSummary(group: SplitGroup, summary: GroupSettlementSum
 /** Chave e link que copia o Pix. A chave que a própria pessoa não informou vai com aviso. */
 function pixLines(to: GroupMember | undefined, amountCents: number, origin: string): string[] {
   if (!to?.pixKey) return [];
-  const isNoted = to.isPixNoted && to.pixKey !== to.contact;
+  const isNoted = Boolean(to.isPixNoted) && to.pixKey !== to.contact;
   return [
     `Pix: ${to.pixKey}${isNoted ? " (anotado por quem criou o grupo, confira)" : ""}`,
-    `Toque pra copiar o Pix com o valor:\n${buildPixLink(origin, { pixKey: to.pixKey, receiverName: nameForOthers(to), amountCents })}`,
+    `Toque pra copiar o Pix com o valor:\n${buildPixLink(origin, { pixKey: to.pixKey, receiverName: nameForOthers(to), amountCents, isNoted })}`,
   ];
 }
 

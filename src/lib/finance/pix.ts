@@ -74,16 +74,19 @@ export function buildPixCode({ pixKey, receiverName, amountCents }: PixInput): s
   return body + crc16(body);
 }
 
-export type PixLink = Required<PixInput>;
+export type PixLink = Required<PixInput> & {
+  /** Chave que o dono do grupo anotou e a pessoa ainda não confirmou. */
+  isNoted?: boolean;
+};
 
 /** A mensagem do WhatsApp não tem botão: o link abre uma página que copia. Depois do #, a chave não chega ao servidor. */
-export const buildPixLink = (origin: string, { pixKey, receiverName, amountCents }: PixLink) =>
-  `${origin}/pix#${new URLSearchParams({ n: receiverName, v: String(amountCents), k: pixKey })}`;
+export const buildPixLink = (origin: string, { pixKey, receiverName, amountCents, isNoted }: PixLink) =>
+  `${origin}/pix#${new URLSearchParams({ n: receiverName, v: String(amountCents), k: pixKey, ...(isNoted && { a: "1" }) })}`;
 
 /** Qualquer um pode montar um link: só passa o que a página consegue mostrar inteiro. */
 export function readPixLink(hash: string): PixLink | null {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const [pixKey, receiverName, amount] = ["k", "n", "v"].map((name) => params.get(name)?.trim() ?? "");
   if (!pixKey || pixKey.length > 200 || !receiverName || receiverName.length > 120 || !/^[1-9]\d{0,11}$/.test(amount)) return null;
-  return { pixKey, receiverName, amountCents: Number(amount) };
+  return { pixKey, receiverName, amountCents: Number(amount), ...(params.has("a") && { isNoted: true }) };
 }

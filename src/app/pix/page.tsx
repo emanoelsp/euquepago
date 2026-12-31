@@ -45,6 +45,11 @@ export default function PixPage() {
         <h1 className="break-words text-lg font-semibold">Pix pra {pix.receiverName}</h1>
         <p className="display mt-1 text-6xl">{formatBRL(pix.amountCents)}</p>
         <p className="mt-4 break-all border-t-2 border-dashed border-ink/40 pt-4 text-sm">Chave: {pix.pixKey}</p>
+        {pix.isNoted && (
+          <p className="mt-3 rounded-xl bg-white p-3 text-sm font-medium text-outflow">
+            Quem criou o grupo anotou esta chave, e {pix.receiverName} ainda não confirmou. Pergunte antes de pagar.
+          </p>
+        )}
         <button onClick={copy} className="btn mt-4 min-h-16 w-full bg-ink text-lg text-white hover:bg-ink-soft">
           {copied ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}
           {copied ? "Copiado" : code ? "Copiar Pix" : "Copiar chave Pix"}

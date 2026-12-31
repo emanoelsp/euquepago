@@ -10,7 +10,8 @@ import type { SplitGroup } from "@/types/finance";
 
 const phoneOf = (group: SplitGroup, memberId?: string) => {
   const member = group.members.find((m) => m.id === memberId);
-  return [member?.extraContact, member?.contact].find((contact) => contact && isPhone(contact));
+  // O contato confirmado vem antes da anotação.
+  return [member?.contact, member?.extraContact].find((contact) => contact && isPhone(contact));
 };
 
 type BuildMessage = (group: SplitGroup) => string;

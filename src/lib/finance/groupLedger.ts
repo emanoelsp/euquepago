@@ -7,14 +7,16 @@ const MAX_CENTS = 1_000_000_000_000;
 /** O id sai do gasto ou do pagamento: dois aparelhos da mesma pessoa gravam o mesmo lançamento, nunca dois. */
 export const groupTransactionId = (sourceId: string) => `tx_${sourceId}`;
 
-const isLedgerId = (id: string) => /^tx_(gexp|pay|plan)_/.test(id);
+const SOURCE_ID = /^(gexp|pay|plan)_[\w-]{1,180}$/;
+
+const isLedgerId = (id: string) => id.startsWith("tx_") && SOURCE_ID.test(id.slice(3));
 
 /** O grupo manda no valor e na data: enquanto ele existir, o lançamento não se edita nem se exclui por fora. */
 export const isManagedByGroup = (tx: Transaction, groups: SplitGroup[]) =>
   isLedgerId(tx.id) && groups.some((g) => g.id === tx.groupExpenseRef?.groupId);
 
 // Outra pessoa do grupo escreve isto. O que não serve de id ou de valor fica de fora: uma linha recusada derrubaria a gravação.
-const isUsable = (id: string, amountCents: number) => /^[\w-]{1,190}$/.test(id) && amountCents > 0 && amountCents <= MAX_CENTS;
+const isUsable = (id: string, amountCents: number) => SOURCE_ID.test(id) && amountCents > 0 && amountCents <= MAX_CENTS;
 
 function entry(
   group: SplitGroup,
@@ -75,7 +77,8 @@ export function syncGroupTransactions(groups: SplitGroup[], transactions: Transa
   const removedIds: string[] = [];
 
   for (const group of groups) {
-    const expected = groupTransactions(group, categories);
+    // Um id repetido no grupo, com valores diferentes, faria a correção ir e voltar sem fim.
+    const expected = [...new Map(groupTransactions(group, categories).map((t) => [t.id, t])).values()];
     for (const next of expected) {
       const current = byId.get(next.id);
       if (!current) {
