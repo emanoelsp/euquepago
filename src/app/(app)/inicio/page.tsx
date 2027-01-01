@@ -9,7 +9,7 @@ import { Note } from "@/components/ui/Note";
 import { TicketButton } from "@/components/ui/TicketButton";
 import { useFinance } from "@/context/FinanceContext";
 import { useQuickEntry } from "@/context/QuickEntryContext";
-import { computePeriodMetrics } from "@/lib/finance/analytics";
+import { computeMonthMetrics } from "@/lib/finance/analytics";
 import { dueSoon } from "@/lib/finance/bills";
 import { computeMyPosition } from "@/lib/finance/splitwise";
 import { formatBRL, getCurrentMonthKey, getTodayISO } from "@/lib/utils";
@@ -22,10 +22,7 @@ export default function InicioPage() {
   const monthKey = getCurrentMonthKey();
   const todayISO = getTodayISO();
 
-  const metrics = useMemo(
-    () => computePeriodMetrics(transactions.filter((t) => t.competenceMonth === monthKey)),
-    [transactions, monthKey]
-  );
+  const metrics = useMemo(() => computeMonthMetrics(transactions, monthKey), [transactions, monthKey]);
   const todayCents = useMemo(
     () =>
       transactions

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeByCategory, computePeriodMetrics } from "@/lib/finance/analytics";
+import { computeByCategory, computeMonthMetrics, computePeriodMetrics } from "@/lib/finance/analytics";
 import { categoryForReceipt, isValidDateISO, parseFieldBox, receiptProblems } from "@/lib/finance/receipt";
 import { computeBudgets, computeInsights, dailyAllowance, listBills } from "@/lib/finance/insights";
 import { addMonthsClampedISO, applyEdit, buildFixedSeries, extendContinuous } from "@/lib/finance/recurrence";
@@ -214,4 +214,26 @@ it("moldura do campo na foto: converte a posição e descarta o que não faz sen
   for (const ruim of [undefined, [1, 2, 3], [500, 0, 100, 10], [0, 0, 10, 1200], ["0", 0, 1, 1]]) {
     expect(parseFieldBox(ruim)).toBeUndefined();
   }
+});
+
+describe("saldo que passa para o mês seguinte", () => {
+  const entrada = (dateISO: string, amountCents: number, extra: Partial<Transaction> = {}) =>
+    gasto(dateISO, amountCents, { type: "income", ...extra });
+
+  it("sobra de dezembro soma em janeiro, na virada do ano", () => {
+    const txs = [entrada("2026-12-05", 100000), gasto("2026-12-10", 70000), gasto("2027-01-02", 10000)];
+    expect(computeMonthMetrics(txs, "2027-01")).toMatchObject({ carriedCents: 30000, balanceCents: -10000, closingCents: 20000 });
+  });
+
+  it("falta também passa, e acumula de um mês para o outro", () => {
+    const txs = [gasto("2026-11-10", 50000), gasto("2026-12-10", 20000), entrada("2027-01-05", 60000)];
+    expect(computeMonthMetrics(txs, "2027-01")).toMatchObject({ carriedCents: -70000, closingCents: -10000 });
+    expect(computeMonthMetrics(txs, "2027-02")).toMatchObject({ carriedCents: -10000, closingCents: -10000 });
+  });
+
+  it("entrada a receber só passa depois de recebida; mês seguinte não pesa no anterior", () => {
+    const txs = [entrada("2026-12-05", 90000, { status: "pending" }), gasto("2026-12-10", 20000, { status: "pending" }), gasto("2027-01-02", 5000)];
+    expect(computeMonthMetrics(txs, "2027-01")).toMatchObject({ carriedCents: -20000, closingCents: -25000, openIncomeCents: 90000 });
+    expect(computeMonthMetrics(txs, "2026-12")).toMatchObject({ carriedCents: 0, closingCents: -20000 });
+  });
 });

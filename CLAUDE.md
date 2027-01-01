@@ -34,6 +34,8 @@ Trecho entre `{chaves}` ainda não foi preenchido: pergunte ao dono, não suponh
 - Dinheiro é sempre inteiro em centavos (`amountCents`); divisão por `splitEquallyCents`, que não perde centavo.
 - Entrada pendente aparece nas listas como "A receber", mas só soma em entradas e saldo depois de marcada como
   recebida; saída conta desde que é lançada (decisão do dono, 2026-12-29).
+- O saldo acumulado dos meses anteriores, positivo ou negativo, entra na nota do mês (Eu que pago e Início). É calculado por
+  `computeMonthMetrics`, nunca gravado como lançamento (decisão do dono, 2027-01-01). Relatórios mostram só o período.
 - Data é texto `YYYY-MM-DD`; `competenceMonth` (`YYYY-MM`) sempre sai de `dateISO`.
 - Gasto de grupo entra inteiro nas saídas de quem pagou, não importa quem lançou. Acerto vira entrada de quem recebe e saída de
   quem paga só com o racha fechado e o pagamento confirmado (decisão do dono, 2026-12-31). Quem calcula é `groupLedger.ts`, e quem

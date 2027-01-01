@@ -45,6 +45,7 @@
 
 ## Concluído
 
+- [x] Saldo do mês anterior, positivo ou negativo, entra na nota do mês em Eu que pago e no Início (`computeMonthMetrics`) (2027-01-01)
 - [x] Câmera do leitor lembra a permissão: liberada, abre sozinha; esquecida pelo navegador, usa a do aparelho (2026-12-31)
 - [x] Aba Grupo (antes Pessoas) com perfil editável: segundo contato e Pix; cobrança no WhatsApp com link que copia o Pix (`/pix`) e
       direto na conversa de quem tem celular (2026-12-31). As rules novas vão ao ar antes do push

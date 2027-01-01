@@ -26,6 +26,7 @@ Por mês, por período e por ano: total de entradas e saídas, saldo, fixo x var
 entradas e saídas por categoria, evolução mensal, média por mês e comparação com o período anterior
 (período em andamento compara os dois lados até o mesmo dia). No início: quanto sobra por dia, contas atrasadas e a vencer,
 limites por categoria e avisos.
+O saldo de um mês, positivo ou negativo, passa para o seguinte em Eu que pago e no Início.
 
 ### 3. Leitor de nota fiscal (extra)
 A pessoa fotografa a nota; o app lê valor e data. Ela só escolhe **Entrada** ou **Saída** e o lançamento

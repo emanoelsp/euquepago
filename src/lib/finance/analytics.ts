@@ -78,6 +78,27 @@ export function computePeriodMetrics(transactions: Transaction[]): PeriodMetrics
   };
 }
 
+export interface MonthMetrics extends PeriodMetrics {
+  /** Saldo acumulado até o fim do mês anterior; negativo quando faltou. */
+  carriedCents: number;
+  /** `carriedCents` mais o saldo do próprio mês. */
+  closingCents: number;
+  /** A receber do mês e dos anteriores, fora de `closingCents`. */
+  openIncomeCents: number;
+}
+
+/** O mês com o saldo que veio dos anteriores. Não é gravado: mudou um mês passado, os seguintes acompanham. */
+export function computeMonthMetrics(transactions: Transaction[], monthKey: string): MonthMetrics {
+  const month = computePeriodMetrics(transactions.filter((t) => t.competenceMonth === monthKey));
+  const before = computePeriodMetrics(transactions.filter((t) => t.competenceMonth < monthKey));
+  return {
+    ...month,
+    carriedCents: before.balanceCents,
+    closingCents: before.balanceCents + month.balanceCents,
+    openIncomeCents: before.pendingIncomeCents + month.pendingIncomeCents,
+  };
+}
+
 export function computeByCategory(
   transactions: Transaction[],
   categories: Category[],

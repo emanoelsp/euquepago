@@ -6,7 +6,7 @@ import { BudgetsCard } from "@/components/BudgetsCard";
 import { MonthBalance } from "@/components/MonthBalance";
 import { MonthSwitcher } from "@/components/ui/MonthSwitcher";
 import { useFinance } from "@/context/FinanceContext";
-import { computePeriodMetrics } from "@/lib/finance/analytics";
+import { computeMonthMetrics } from "@/lib/finance/analytics";
 import { monthBills } from "@/lib/finance/bills";
 import { computeBudgets, monthElapsed } from "@/lib/finance/insights";
 import { getCurrentMonthKey, getTodayISO } from "@/lib/utils";
@@ -22,7 +22,7 @@ export default function EuQuePagoPage() {
     <div className="space-y-6">
       <MonthSwitcher monthKey={monthKey} onChange={setMonthKey} />
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <MonthBalance metrics={computePeriodMetrics(month)} monthKey={monthKey} todayISO={todayISO} />
+        <MonthBalance metrics={computeMonthMetrics(transactions, monthKey)} monthKey={monthKey} todayISO={todayISO} />
         <BillsCard key={monthKey} bills={monthBills(transactions, cards, monthKey, todayISO)} todayISO={todayISO} />
         <div className="lg:col-span-2">
           <BudgetsCard budgets={computeBudgets(month, categories)} elapsed={monthElapsed(monthKey, todayISO)} />
