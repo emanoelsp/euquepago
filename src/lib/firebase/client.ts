@@ -5,6 +5,7 @@ import {
   connectFirestoreEmulator,
   initializeFirestore,
   getFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
   terminate,
@@ -26,6 +27,7 @@ const firebaseConfig = {
 export const FIRESTORE_SETTINGS = { ignoreUndefinedProperties: true };
 
 const CLEAR_CACHE_FLAG = "fluxofin_clear_cache";
+const CLEAR_TIMEOUT_MS = 3000;
 
 export const isFirebaseConfigured = Boolean(
   firebaseConfig.apiKey &&
@@ -77,15 +79,29 @@ export function getFirebaseServices() {
   };
 }
 
+/** Com os dados presos por outra aba, o navegador não dá erro: a limpeza só não termina nunca. */
+function clearCache(db: Firestore): Promise<void> {
+  return Promise.race([
+    clearIndexedDbPersistence(db),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("Outra aba ainda usa o cache.")), CLEAR_TIMEOUT_MS)
+    ),
+  ]);
+}
+
 /** Refaz a limpeza que falhou ao sair (outra aba aberta). Chamar antes de qualquer leitura. */
 export async function clearPendingCache() {
-  const { db } = getFirebaseServices();
-  if (!db || !localStorage.getItem(CLEAR_CACHE_FLAG)) return;
+  const { app, db } = getFirebaseServices();
+  if (!app || !db || !localStorage.getItem(CLEAR_CACHE_FLAG)) return;
   try {
-    await clearIndexedDbPersistence(db);
+    await clearCache(db);
     localStorage.removeItem(CLEAR_CACHE_FLAG);
   } catch {
-    // Outra aba ainda usa o cache: a marca fica e a limpeza é refeita na próxima abertura.
+    // A marca fica e a limpeza é refeita na próxima abertura. Até lá, sem cache no aparelho: o banco preso à
+    // limpeza não responde mais, e o que está nele pode ser de outra pessoa.
+    void terminate(db).catch(() => {});
+    dbInstance = initializeFirestore(app, { ...FIRESTORE_SETTINGS, localCache: memoryLocalCache() });
+    if (useEmulators) connectFirestoreEmulator(dbInstance, "127.0.0.1", 8080);
   }
 }
 
@@ -107,7 +123,7 @@ export async function signOutAndClear(destination = "/") {
   localStorage.setItem(CLEAR_CACHE_FLAG, "1");
   try {
     await terminate(db);
-    await clearIndexedDbPersistence(db);
+    await clearCache(db);
     localStorage.removeItem(CLEAR_CACHE_FLAG);
   } catch {
     // clearPendingCache tenta de novo na próxima abertura.
